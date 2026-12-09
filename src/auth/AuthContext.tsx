@@ -11,6 +11,7 @@ import {
     clearToken,
     getToken,
     setToken,
+    type RegisterInput,
     type User,
 } from '../api/client';
 
@@ -18,7 +19,7 @@ interface AuthContextValue {
     user: User | null;
     initializing: boolean;
     login: (username: string, password: string) => Promise<void>;
-    register: (username: string, password: string) => Promise<void>;
+    register: (input: RegisterInput) => Promise<void>;
     logout: () => void;
 }
 
@@ -66,13 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(data.user);
     }
 
-    async function register(
-        username: string,
-        password: string,
-    ): Promise<void> {
-        await authApi.register(username, password);
+    async function register(input: RegisterInput): Promise<void> {
+        await authApi.register(input);
         // 注册成功后自动登录，少一步操作
-        await login(username, password);
+        await login(input.username, input.password);
     }
 
     function logout(): void {

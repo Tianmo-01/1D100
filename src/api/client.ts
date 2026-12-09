@@ -3,6 +3,8 @@ const TOKEN_KEY = '1d100_token';
 export interface User {
     id: number;
     username: string;
+    email: string | null;
+    email_verified_at: string | null;
     created_at: string;
 }
 
@@ -11,6 +13,18 @@ export interface LoginResponse {
     token_type: string;
     expires_in: number;
     user: User;
+}
+
+export interface SendEmailCodeResponse {
+    expires_in: number;
+    resend_after: number;
+}
+
+export interface RegisterInput {
+    username: string;
+    email: string;
+    code: string;
+    password: string;
 }
 
 export class ApiError extends Error {
@@ -72,7 +86,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
     if (!res.ok) {
         const data: unknown = await res.json().catch(() => null);
-        throw new ApiError(extractErrorMessage(data, res.status), res.status);
+        throw new ApiError(
+            extractErrorMessage(data, res.status),
+            res.status,
+        );
     }
 
     if (res.status === 204) {
@@ -83,10 +100,17 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const authApi = {
-    register(username: string, password: string): Promise<User> {
+    sendEmailCode(email: string): Promise<SendEmailCodeResponse> {
+        return request<SendEmailCodeResponse>('/auth/email-code', {
+            method: 'POST',
+            body: JSON.stringify({ email }),
+        });
+    },
+
+    register(input: RegisterInput): Promise<User> {
         return request<User>('/auth/register', {
             method: 'POST',
-            body: JSON.stringify({ username, password }),
+            body: JSON.stringify(input),
         });
     },
 

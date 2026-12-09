@@ -1,17 +1,31 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
+
+
+class SendEmailCodeRequest(BaseModel):
+    email: EmailStr
+
+
+class SendEmailCodeResponse(BaseModel):
+    expires_in: int
+    resend_after: int
 
 
 class RegisterRequest(BaseModel):
     username: str = Field(min_length=1, max_length=32, pattern=r"^[\w\u4e00-\u9fa5]+$")
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
     password: str = Field(min_length=8, max_length=128)
 
 
 class UserOut(BaseModel):
     id: int
     username: str
+    email: str | None = None
+    email_verified_at: datetime | None = None
     created_at: datetime
+
 
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=32)

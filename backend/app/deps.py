@@ -36,7 +36,11 @@ def get_current_user(
     # 3. 用 token 里的 id 查当前用户
     with db.cursor() as cur:
         cur.execute(
-            "SELECT id, username, created_at FROM users WHERE id = %s",
+            """
+            SELECT id, username, email, email_verified_at, created_at
+            FROM users
+            WHERE id = %s
+            """,
             (user_id,),
         )
         user = cur.fetchone()
