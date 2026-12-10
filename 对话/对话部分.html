@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>对话</title>
+<link rel="stylesheet" href="css/chat.css">
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <button id="roomBtn" class="room-btn" type="button">主聊天室</button>
+    <span id="myRole" class="role-chip">我是GM</span>
+  </header>
+
+  <main id="messages" class="messages" aria-live="polite"></main>
+
+  <form id="composer" class="composer">
+    <div class="composer-top">
+      <button id="convBtn" class="select" type="button" aria-haspopup="listbox" aria-expanded="false">
+        <span id="convAvatar" class="avatar xs">群</span>
+        <span id="convLabel" class="select-label">主聊天室</span>
+        <span id="convTag" class="tag" hidden></span>
+        <span class="chev">▾</span>
+      </button>
+    </div>
+
+    <div class="input-row">
+      <textarea id="input" rows="4" maxlength="2000" placeholder="说点什么…"></textarea>
+      <button class="send" type="submit">发送</button>
+    </div>
+
+    <div id="convMenu" class="conv-menu" role="listbox" hidden></div>
+  </form>
+</div>
+
+<script src="js/chat.js"></script>
+</body>
+</html>

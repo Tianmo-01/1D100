@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["DOM", "ES2017"],
+    "module": "esnext",
+    "strict": true,
+    "noEmitOnError": true,
+    "rootDir": "ts",
+    "outDir": "js",
+    "removeComments": false,
+    "skipLibCheck": true
+  },
+  "include": ["ts/**/*.ts"]
+}
