@@ -1,11 +1,18 @@
 import { useState, type FormEvent } from 'react';
-import { useAuth } from './AuthContext';
+import { useAuth } from '../auth/AuthContext';
+import AuthCard from './AuthCard';
 
-interface LoginPageProps {
+interface LoginFormProps {
     onSwitch: () => void;
+    onForgotPassword: () => void;
+    notice?: string;
 }
 
-export function LoginPage({ onSwitch }: LoginPageProps) {
+export default function LoginForm({
+    onSwitch,
+    onForgotPassword,
+    notice,
+}: LoginFormProps) {
     const { login } = useAuth();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
@@ -29,12 +36,18 @@ export function LoginPage({ onSwitch }: LoginPageProps) {
     }
 
     return (
-        <form onSubmit={handleSubmit}>
-            <h1>登录 1D100</h1>
-            <p>登录后继续你的跑团旅程</p>
-
-            {error && <p role="alert">{error}</p>}
-
+        <AuthCard
+            title="登录 1D100"
+            subtitle="登录后继续你的跑团旅程"
+            error={error}
+            notice={notice}
+            submitting={submitting}
+            submitText="登录"
+            submittingText="登录中..."
+            switchText="还没有账号？去注册"
+            onSwitch={onSwitch}
+            onSubmit={handleSubmit}
+        >
             <label>
                 用户名
                 <input
@@ -58,13 +71,9 @@ export function LoginPage({ onSwitch }: LoginPageProps) {
                 />
             </label>
 
-            <button type="submit" disabled={submitting}>
-                {submitting ? '登录中...' : '登录'}
+            <button type="button" onClick={onForgotPassword}>
+                忘记密码？
             </button>
-
-            <button type="button" onClick={onSwitch}>
-                还没有账号？去注册
-            </button>
-        </form>
+        </AuthCard>
     );
 }

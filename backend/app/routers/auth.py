@@ -23,6 +23,7 @@ from app.schemas import (
     LoginRequest,
     LoginResponse,
     RegisterRequest,
+    ResetPasswordRequest,
     SendEmailCodeRequest,
     SendEmailCodeResponse,
     UserOut,
@@ -32,6 +33,9 @@ from app.security import create_access_token, hash_password, verify_password
 # 路由设计，自动归类到 /api/auth 上
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
+
+PURPOSE_REGISTER = "register"
+PURPOSE_PASSWORD_RESET = "password_reset"
 
 
 def normalize_email(email: str) -> str:
@@ -47,29 +51,19 @@ def hash_code(email: str, purpose: str, code: str) -> str:
     ).hexdigest()
 
 
-@router.post("/email-code", response_model=SendEmailCodeResponse)
-def send_email_code(body: SendEmailCodeRequest, db=Depends(get_db)):
-    email = normalize_email(body.email)
-
+def issue_email_code(db, email: str, purpose: str) -> dict:
+    """校验发送频率后生成验证码并发送，注册和找回密码共用。"""
     with db.cursor() as cur:
-        # 1. 邮箱已注册就不能再发注册验证码
-        cur.execute("SELECT id FROM users WHERE email = %s", (email,))
-        if cur.fetchone():
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                "该邮箱已被注册",
-            )
-
-        # 2. 60 秒重发冷却
+        # 1. 60 秒重发冷却
         cur.execute(
             """
             SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS elapsed
             FROM email_verification_codes
-            WHERE email = %s AND purpose = 'register'
+            WHERE email = %s AND purpose = %s
             ORDER BY id DESC
             LIMIT 1
             """,
-            (email,),
+            (email, purpose),
         )
         last = cur.fetchone()
         if last and last["elapsed"] < EMAIL_CODE_RESEND_SECONDS:
@@ -80,16 +74,16 @@ def send_email_code(body: SendEmailCodeRequest, db=Depends(get_db)):
                 headers={"Retry-After": str(wait)},
             )
 
-        # 3. 每小时 / 每天上限
+        # 2. 同一邮箱同一用途的每小时 / 每天上限
         cur.execute(
             """
             SELECT
                 COUNT(CASE WHEN created_at > NOW() - INTERVAL 1 HOUR THEN 1 END) AS hourly,
                 COUNT(CASE WHEN created_at > NOW() - INTERVAL 1 DAY THEN 1 END) AS daily
             FROM email_verification_codes
-            WHERE email = %s AND purpose = 'register'
+            WHERE email = %s AND purpose = %s
             """,
-            (email,),
+            (email, purpose),
         )
         counts = cur.fetchone()
         if counts["hourly"] >= EMAIL_CODE_HOURLY_LIMIT:
@@ -103,32 +97,31 @@ def send_email_code(body: SendEmailCodeRequest, db=Depends(get_db)):
                 "今日发送次数已达上限",
             )
 
-        # 全局每日上限，保护 163 企业邮箱的发信额度
+        # 3. 全局每日上限，保护 163 企业邮箱的发信额度
         cur.execute(
             """
             SELECT COUNT(*) AS total
             FROM email_verification_codes
-            WHERE purpose = 'register'
-              AND created_at > NOW() - INTERVAL 1 DAY
+            WHERE created_at > NOW() - INTERVAL 1 DAY
             """
         )
         total = cur.fetchone()["total"]
         if total >= EMAIL_GLOBAL_DAILY_LIMIT:
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
-                "今日注册邮件发送量已达上限",
+                "今日邮件发送量已达上限",
             )
 
-        # 4. 旧验证码全部作废
+        # 4. 同一用途的旧验证码全部作废
         cur.execute(
             """
             UPDATE email_verification_codes
             SET consumed_at = NOW()
             WHERE email = %s
-              AND purpose = 'register'
+              AND purpose = %s
               AND consumed_at IS NULL
             """,
-            (email,),
+            (email, purpose),
         )
 
         # 5. 生成 6 位验证码，只存哈希
@@ -137,11 +130,12 @@ def send_email_code(body: SendEmailCodeRequest, db=Depends(get_db)):
             """
             INSERT INTO email_verification_codes
                 (email, purpose, code_hash, expires_at)
-            VALUES (%s, 'register', %s, TIMESTAMPADD(SECOND, %s, NOW()))
+            VALUES (%s, %s, %s, TIMESTAMPADD(SECOND, %s, NOW()))
             """,
             (
                 email,
-                hash_code(email, "register", code),
+                purpose,
+                hash_code(email, purpose, code),
                 EMAIL_CODE_TTL_SECONDS,
             ),
         )
@@ -149,9 +143,9 @@ def send_email_code(body: SendEmailCodeRequest, db=Depends(get_db)):
         db.commit()
 
     try:
-        send_verification_email(email, code)
+        send_verification_email(email, code, purpose)
     except Exception:
-        logger.exception("发送注册验证码失败：%s", email)
+        logger.exception("发送验证码失败：%s（%s）", email, purpose)
         # 发信失败，删除这次验证码，允许用户立即重试
         with db.cursor() as cur:
             cur.execute(
@@ -170,12 +164,9 @@ def send_email_code(body: SendEmailCodeRequest, db=Depends(get_db)):
     }
 
 
-@router.post("/register", response_model=UserOut, status_code=201)
-def register(body: RegisterRequest, db=Depends(get_db)):
-    email = normalize_email(body.email)
-
+def verify_email_code(db, email: str, purpose: str, code: str) -> int:
+    """校验最新验证码，成功时返回验证码记录 id（行锁保持到事务结束）。"""
     with db.cursor() as cur:
-        # 1. 锁住最新一条验证码，防止并发重复使用
         cur.execute(
             """
             SELECT
@@ -185,12 +176,12 @@ def register(body: RegisterRequest, db=Depends(get_db)):
                 consumed_at,
                 expires_at > NOW() AS is_valid
             FROM email_verification_codes
-            WHERE email = %s AND purpose = 'register'
+            WHERE email = %s AND purpose = %s
             ORDER BY id DESC
             LIMIT 1
             FOR UPDATE
             """,
-            (email,),
+            (email, purpose),
         )
         record = cur.fetchone()
 
@@ -210,8 +201,7 @@ def register(body: RegisterRequest, db=Depends(get_db)):
                 "验证码尝试次数过多，请重新获取",
             )
 
-        # 2. 校验验证码
-        expected = hash_code(email, "register", body.code)
+        expected = hash_code(email, purpose, code)
         if not hmac.compare_digest(record["code_hash"], expected):
             cur.execute(
                 """
@@ -227,7 +217,51 @@ def register(body: RegisterRequest, db=Depends(get_db)):
                 "验证码错误",
             )
 
-        # 3. 验证码通过后再查重，避免无邮箱的人枚举用户名
+        return record["id"]
+
+
+@router.post("/email-code", response_model=SendEmailCodeResponse)
+def send_email_code(body: SendEmailCodeRequest, db=Depends(get_db)):
+    email = normalize_email(body.email)
+
+    with db.cursor() as cur:
+        # 邮箱已注册就不能再发注册验证码
+        cur.execute("SELECT id FROM users WHERE email = %s", (email,))
+        if cur.fetchone():
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "该邮箱已被注册",
+            )
+
+    return issue_email_code(db, email, PURPOSE_REGISTER)
+
+
+@router.post("/password-reset-code", response_model=SendEmailCodeResponse)
+def send_password_reset_code(
+    body: SendEmailCodeRequest,
+    db=Depends(get_db),
+):
+    email = normalize_email(body.email)
+
+    with db.cursor() as cur:
+        # 只有已注册邮箱才能接收重置验证码
+        cur.execute("SELECT id FROM users WHERE email = %s", (email,))
+        if not cur.fetchone():
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND,
+                "该邮箱未注册",
+            )
+
+    return issue_email_code(db, email, PURPOSE_PASSWORD_RESET)
+
+
+@router.post("/register", response_model=UserOut, status_code=201)
+def register(body: RegisterRequest, db=Depends(get_db)):
+    email = normalize_email(body.email)
+    code_id = verify_email_code(db, email, PURPOSE_REGISTER, body.code)
+
+    with db.cursor() as cur:
+        # 验证码通过后再查重，避免无邮箱的人枚举用户名
         cur.execute(
             "SELECT id FROM users WHERE username = %s",
             (body.username,),
@@ -245,7 +279,7 @@ def register(body: RegisterRequest, db=Depends(get_db)):
                 "该邮箱已被注册",
             )
 
-        # 4. 创建用户 + 标记验证码已使用，同一事务提交
+        # 创建用户 + 标记验证码已使用，同一事务提交
         try:
             cur.execute(
                 """
@@ -267,7 +301,7 @@ def register(body: RegisterRequest, db=Depends(get_db)):
                 SET consumed_at = NOW()
                 WHERE id = %s
                 """,
-                (record["id"],),
+                (code_id,),
             )
             db.commit()
         except IntegrityError as e:
@@ -279,7 +313,7 @@ def register(body: RegisterRequest, db=Depends(get_db)):
                 )
             raise
 
-        # 5. 只返回安全字段
+        # 只返回安全字段
         cur.execute(
             """
             SELECT id, username, email, email_verified_at, created_at
@@ -289,6 +323,39 @@ def register(body: RegisterRequest, db=Depends(get_db)):
             (user_id,),
         )
         return cur.fetchone()
+
+
+@router.post("/password-reset", status_code=204)
+def reset_password(body: ResetPasswordRequest, db=Depends(get_db)):
+    email = normalize_email(body.email)
+    code_id = verify_email_code(
+        db,
+        email,
+        PURPOSE_PASSWORD_RESET,
+        body.code,
+    )
+
+    with db.cursor() as cur:
+        cur.execute(
+            "UPDATE users SET password_hash = %s WHERE email = %s",
+            (hash_password(body.new_password), email),
+        )
+        if cur.rowcount == 0:
+            db.rollback()
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND,
+                "该邮箱未注册",
+            )
+
+        cur.execute(
+            """
+            UPDATE email_verification_codes
+            SET consumed_at = NOW()
+            WHERE id = %s
+            """,
+            (code_id,),
+        )
+    db.commit()
 
 
 @router.post("/login", response_model=LoginResponse)

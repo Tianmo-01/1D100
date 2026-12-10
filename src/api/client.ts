@@ -27,6 +27,12 @@ export interface RegisterInput {
     password: string;
 }
 
+export interface ResetPasswordInput {
+    email: string;
+    code: string;
+    newPassword: string;
+}
+
 export class ApiError extends Error {
     status: number;
 
@@ -111,6 +117,24 @@ export const authApi = {
         return request<User>('/auth/register', {
             method: 'POST',
             body: JSON.stringify(input),
+        });
+    },
+
+    sendPasswordResetCode(email: string): Promise<SendEmailCodeResponse> {
+        return request<SendEmailCodeResponse>('/auth/password-reset-code', {
+            method: 'POST',
+            body: JSON.stringify({ email }),
+        });
+    },
+
+    resetPassword(input: ResetPasswordInput): Promise<void> {
+        return request<void>('/auth/password-reset', {
+            method: 'POST',
+            body: JSON.stringify({
+                email: input.email,
+                code: input.code,
+                new_password: input.newPassword,
+            }),
         });
     },
 

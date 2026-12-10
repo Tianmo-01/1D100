@@ -35,6 +35,35 @@ def register(
     )
 
 
+def send_reset_code(
+    client,
+    outbox,
+    email: str = "alice@example.com",
+):
+    r = client.post(
+        "/api/auth/password-reset-code",
+        json={"email": email},
+    )
+    assert r.status_code == 200, r.text
+    return outbox[-1]["code"]
+
+
+def reset_password(
+    client,
+    code: str,
+    email: str = "alice@example.com",
+    new_password: str = "newpassword123",
+):
+    return client.post(
+        "/api/auth/password-reset",
+        json={
+            "email": email,
+            "code": code,
+            "new_password": new_password,
+        },
+    )
+
+
 def login(client, username: str = "alice", password: str = PASSWORD):
     return client.post(
         "/api/auth/login",
@@ -175,7 +204,7 @@ def test_send_email_code_global_limit(client, outbox, monkeypatch):
         json={"email": "bob@example.com"},
     )
     assert r.status_code == 429
-    assert r.json()["detail"] == "今日注册邮件发送量已达上限"
+    assert r.json()["detail"] == "今日邮件发送量已达上限"
 
 
 # 检测发码邮箱格式
@@ -437,3 +466,132 @@ def test_uses_test_database():
     from app.config import MYSQL_DATABASE
 
     assert MYSQL_DATABASE == "d100_test"
+
+
+# ===== 密码找回 =====
+
+
+# 检测重置验证码发送成功
+def test_send_password_reset_code_success(client, outbox):
+    register(client, outbox)
+
+    r = client.post(
+        "/api/auth/password-reset-code",
+        json={"email": "Alice@Example.com"},
+    )
+    assert r.status_code == 200
+    assert r.json() == {"expires_in": 600, "resend_after": 60}
+    assert outbox[-1]["email"] == "alice@example.com"
+    assert outbox[-1]["purpose"] == "password_reset"
+    assert len(outbox[-1]["code"]) == 6
+
+
+# 检测未注册邮箱不能接收重置验证码
+def test_send_password_reset_code_unknown_email(client):
+    r = client.post(
+        "/api/auth/password-reset-code",
+        json={"email": "nobody@example.com"},
+    )
+    assert r.status_code == 404
+    assert r.json()["detail"] == "该邮箱未注册"
+
+
+# 检测重置验证码重发冷却
+def test_send_password_reset_code_cooldown(client, outbox):
+    register(client, outbox)
+    send_reset_code(client, outbox)
+
+    r = client.post(
+        "/api/auth/password-reset-code",
+        json={"email": "alice@example.com"},
+    )
+    assert r.status_code == 429
+    assert "Retry-After" in r.headers
+
+
+# 检测密码重置成功，旧密码失效
+def test_reset_password_success(client, outbox):
+    register(client, outbox)
+    code = send_reset_code(client, outbox)
+
+    r = reset_password(client, code)
+    assert r.status_code == 204
+
+    assert login(client).status_code == 401
+    assert login(client, password="newpassword123").status_code == 200
+
+
+# 检测重置验证码错误
+def test_reset_password_wrong_code(client, outbox):
+    register(client, outbox)
+    code = send_reset_code(client, outbox)
+    wrong = "000000" if code != "000000" else "111111"
+
+    r = reset_password(client, wrong)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "验证码错误"
+
+
+# 检测重置验证码过期
+def test_reset_password_code_expired(client, outbox):
+    register(client, outbox)
+    code = send_reset_code(client, outbox)
+
+    from app.db import pool
+
+    conn = pool.connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE email_verification_codes
+                SET expires_at = NOW() - INTERVAL 1 SECOND
+                WHERE email = %s AND purpose = 'password_reset'
+                """,
+                ("alice@example.com",),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+    r = reset_password(client, code)
+    assert r.status_code == 400
+    assert r.json()["detail"] == "验证码已过期，请重新获取"
+
+
+# 检测重置验证码只能使用一次
+def test_reset_password_code_single_use(client, outbox):
+    register(client, outbox)
+    code = send_reset_code(client, outbox)
+
+    assert reset_password(client, code).status_code == 204
+
+    r = reset_password(client, code, new_password="anotherpass123")
+    assert r.status_code == 400
+    assert r.json()["detail"] == "验证码无效或已过期，请重新获取"
+
+
+# 检测重置密码参数校验
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {
+            "email": "alice@example.com",
+            "code": "12345",
+            "new_password": "newpassword123",
+        },  # 验证码不是 6 位
+        {
+            "email": "alice@example.com",
+            "code": "123456",
+            "new_password": "1234567",
+        },  # 新密码不足 8 位
+        {
+            "email": "not-an-email",
+            "code": "123456",
+            "new_password": "newpassword123",
+        },  # 邮箱格式错误
+    ],
+)
+def test_reset_password_validation(client, payload):
+    r = client.post("/api/auth/password-reset", json=payload)
+    assert r.status_code == 422

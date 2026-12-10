@@ -1,9 +1,12 @@
 ﻿import { useState } from 'react';
 import Dice from './components/Dice';
+import LoginForm from './components/LoginForm';
+import RegisterForm from './components/RegisterForm';
+import ResetPasswordForm from './components/ResetPasswordForm';
 import type { User } from './api/client';
 import { AuthProvider, useAuth } from './auth/AuthContext';
-import { LoginPage } from './auth/LoginPage';
-import { RegisterPage } from './auth/RegisterPage';
+
+type AuthMode = 'login' | 'register' | 'reset';
 
 function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
     return (
@@ -26,11 +29,17 @@ function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
 
 function AuthGate() {
     const { user, initializing, logout } = useAuth();
-    const [mode, setMode] = useState<'login' | 'register'>('login');
+    const [mode, setMode] = useState<AuthMode>('login');
+    const [notice, setNotice] = useState('');
+
+    function switchMode(next: AuthMode) {
+        setMode(next);
+        setNotice('');
+    }
 
     function handleLogout() {
         logout();
-        setMode('login');
+        switchMode('login');
     }
 
     if (initializing) {
@@ -42,10 +51,28 @@ function AuthGate() {
     }
 
     if (mode === 'register') {
-        return <RegisterPage onSwitch={() => setMode('login')} />;
+        return <RegisterForm onSwitch={() => switchMode('login')} />;
     }
 
-    return <LoginPage onSwitch={() => setMode('register')} />;
+    if (mode === 'reset') {
+        return (
+            <ResetPasswordForm
+                onSwitch={() => switchMode('login')}
+                onSuccess={() => {
+                    setMode('login');
+                    setNotice('密码已重置，请使用新密码登录');
+                }}
+            />
+        );
+    }
+
+    return (
+        <LoginForm
+            onSwitch={() => switchMode('register')}
+            onForgotPassword={() => switchMode('reset')}
+            notice={notice}
+        />
+    );
 }
 
 export default function App() {

@@ -23,8 +23,12 @@ def outbox(monkeypatch):
     """拦截真实邮件发送，把验证码留在内存里供测试读取。"""
     sent: list[dict[str, str]] = []
 
-    def fake_send(to_email: str, code: str) -> None:
-        sent.append({"email": to_email, "code": code})
+    def fake_send(
+        to_email: str,
+        code: str,
+        purpose: str = "register",
+    ) -> None:
+        sent.append({"email": to_email, "code": code, "purpose": purpose})
 
     monkeypatch.setattr(
         "app.routers.auth.send_verification_email",
