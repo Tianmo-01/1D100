@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
-import './Chat.css';
 
 type SenderKind = 'gm' | 'player' | 'character';
 
