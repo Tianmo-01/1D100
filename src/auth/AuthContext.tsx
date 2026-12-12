@@ -14,11 +14,13 @@ import {
     type RegisterInput,
     type User,
 } from '../api/client';
+import { DEMO_TOKEN, DEMO_USER, isDemoAccount } from './demoAccount';
 
 interface AuthContextValue {
     user: User | null;
     initializing: boolean;
     login: (username: string, password: string) => Promise<void>;
+    loginAsDemo: () => void;
     register: (input: RegisterInput) => Promise<void>;
     logout: () => void;
 }
@@ -30,7 +32,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [initializing, setInitializing] = useState(true);
 
     useEffect(() => {
-        if (!getToken()) {
+        const token = getToken();
+        if (!token) {
+            setInitializing(false);
+            return;
+        }
+
+        // 演示账号不请求后端，直接恢复本地会话
+        if (token === DEMO_TOKEN) {
+            setUser(DEMO_USER);
             setInitializing(false);
             return;
         }
@@ -62,9 +72,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, []);
 
     async function login(username: string, password: string): Promise<void> {
+        // 演示账号只在前端生效，方便未启动后端时验收
+        if (isDemoAccount(username, password)) {
+            loginAsDemo();
+            return;
+        }
+
         const data = await authApi.login(username, password);
         setToken(data.access_token);
         setUser(data.user);
+    }
+
+    function loginAsDemo(): void {
+        setToken(DEMO_TOKEN);
+        setUser(DEMO_USER);
     }
 
     async function register(input: RegisterInput): Promise<void> {
@@ -80,7 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return (
         <AuthContext.Provider
-            value={{ user, initializing, login, register, logout }}
+            value={{ user, initializing, login, loginAsDemo, register, logout }}
         >
             {children}
         </AuthContext.Provider>

@@ -5,6 +5,7 @@ import RegisterForm from './components/RegisterForm';
 import ResetPasswordForm from './components/ResetPasswordForm';
 import type { User } from './api/client';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import { isDemoUser } from './auth/demoAccount';
 
 type AuthMode = 'login' | 'register' | 'reset';
 
@@ -16,6 +17,7 @@ function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
                 <p>车卡、地图、对话、骰子，一起搞定</p>
                 <p>
                     当前用户：{user.username}
+                    {isDemoUser(user) && <span>（演示账号）</span>}
                     <button type="button" onClick={onLogout}>
                         退出登录
                     </button>

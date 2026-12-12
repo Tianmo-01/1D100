@@ -1,10 +1,12 @@
 # 1D100
 
-技术栈：React+typescript+Python Fastapi+MySql
+一个多功能网页跑团工具。
 
-一个多功能跑团工具。
+- 前端：React 19 + TypeScript + Vite 8
+- 后端：Python 3.11 + FastAPI + PyMySQL
+- 数据库：MySQL 8.0
 
-# 主要功能
+## 主要功能
 
 - 自定义点数骰子
 - 拖拽式角色分配
@@ -14,5 +16,3 @@
 - 车卡工具
 - 可视化角色信息
 
-后端环境的配置
-python >= 3.10

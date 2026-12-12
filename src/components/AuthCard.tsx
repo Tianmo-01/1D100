@@ -11,6 +11,7 @@ interface AuthCardProps {
     switchText: string;
     onSwitch: () => void;
     onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+    footer?: ReactNode;
     children: ReactNode;
 }
 
@@ -25,6 +26,7 @@ export default function AuthCard({
     switchText,
     onSwitch,
     onSubmit,
+    footer,
     children,
 }: AuthCardProps) {
     return (
@@ -44,6 +46,8 @@ export default function AuthCard({
             <button type="button" onClick={onSwitch}>
                 {switchText}
             </button>
+
+            {footer}
         </form>
     );
 }
