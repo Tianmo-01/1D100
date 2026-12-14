@@ -37,7 +37,14 @@ def get_current_user(
     with db.cursor() as cur:
         cur.execute(
             """
-            SELECT id, username, email, email_verified_at, created_at
+            SELECT
+                id,
+                username,
+                email,
+                email_verified_at,
+                `role`,
+                last_login_at,
+                created_at
             FROM users
             WHERE id = %s
             """,
@@ -50,3 +57,13 @@ def get_current_user(
         raise unauthorized()
 
     return user
+
+
+def require_admin(current_user=Depends(get_current_user)):
+    """管理接口统一在服务端校验角色，前端隐藏入口不能代替权限检查。"""
+    if current_user["role"] != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="需要管理员权限",
+        )
+    return current_user

@@ -91,7 +91,7 @@ export default function EmailCodeField({
 
             <label>
                 邮箱验证码
-                <div>
+                <div className="code-row">
                     <input
                         value={code}
                         onChange={(event) =>
@@ -109,6 +109,7 @@ export default function EmailCodeField({
                     />
                     <button
                         type="button"
+                        className="button button-secondary"
                         onClick={handleSendCode}
                         disabled={sending || cooldown > 0 || !email.trim()}
                     >

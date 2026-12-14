@@ -8,6 +8,7 @@ from pymysql.err import IntegrityError
 
 from app.config import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
+    ADMIN_USERNAMES,
     EMAIL_CODE_DAILY_LIMIT,
     EMAIL_CODE_HOURLY_LIMIT,
     EMAIL_CODE_MAX_ATTEMPTS,
@@ -316,7 +317,14 @@ def register(body: RegisterRequest, db=Depends(get_db)):
         # 只返回安全字段
         cur.execute(
             """
-            SELECT id, username, email, email_verified_at, created_at
+            SELECT
+                id,
+                username,
+                email,
+                email_verified_at,
+                `role`,
+                last_login_at,
+                created_at
             FROM users
             WHERE id = %s
             """,
@@ -369,6 +377,8 @@ def login(body: LoginRequest, db=Depends(get_db)):
                 email,
                 email_verified_at,
                 password_hash,
+                `role`,
+                last_login_at,
                 created_at
             FROM users
             WHERE username = %s
@@ -387,6 +397,26 @@ def login(body: LoginRequest, db=Depends(get_db)):
             "用户名或密码错误",
         )
 
+    # 配置在 ADMIN_USERNAMES 中的账号，登录时自动提升为管理员。
+    if user["username"].lower() in ADMIN_USERNAMES:
+        user["role"] = "admin"
+
+    with db.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE users
+            SET `role` = %s, last_login_at = NOW()
+            WHERE id = %s
+            """,
+            (user["role"], user["id"]),
+        )
+        cur.execute(
+            "SELECT last_login_at FROM users WHERE id = %s",
+            (user["id"],),
+        )
+        user["last_login_at"] = cur.fetchone()["last_login_at"]
+    db.commit()
+
     token = create_access_token(user["id"])
     return {
         "access_token": token,
@@ -397,6 +427,8 @@ def login(body: LoginRequest, db=Depends(get_db)):
             "username": user["username"],
             "email": user["email"],
             "email_verified_at": user["email_verified_at"],
+            "role": user["role"],
+            "last_login_at": user["last_login_at"],
             "created_at": user["created_at"],
         },
     }

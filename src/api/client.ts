@@ -1,11 +1,47 @@
 const TOKEN_KEY = '1d100_token';
 
+export type UserRole = 'user' | 'admin';
+
 export interface User {
     id: number;
     username: string;
     email: string | null;
     email_verified_at: string | null;
+    role: UserRole;
+    last_login_at: string | null;
     created_at: string;
+}
+
+export interface ProfileStats {
+    hosted: number;
+    joined: number;
+    finished: number;
+    total_minutes: number;
+}
+
+export interface ProfileOverview {
+    stats: ProfileStats;
+}
+
+export interface AdminUserRow {
+    id: number;
+    username: string;
+    email: string | null;
+    role: UserRole;
+    created_at: string;
+}
+
+export interface AdminUserPage {
+    items: AdminUserRow[];
+    total: number;
+    page: number;
+    page_size: number;
+}
+
+export interface AdminUserQuery {
+    query?: string;
+    page?: number;
+    pageSize?: number;
 }
 
 export interface LoginResponse {
@@ -147,5 +183,36 @@ export const authApi = {
 
     me(): Promise<User> {
         return request<User>('/auth/me');
+    },
+};
+
+function buildQuery(
+    values: Record<string, string | number | undefined | null>,
+): string {
+    const params = new URLSearchParams();
+
+    for (const [key, value] of Object.entries(values)) {
+        if (value === undefined || value === null || value === '') continue;
+        params.set(key, String(value));
+    }
+
+    const query = params.toString();
+    return query ? `?${query}` : '';
+}
+
+export const profileApi = {
+    overview(): Promise<ProfileOverview> {
+        return request<ProfileOverview>('/profile/overview');
+    },
+};
+
+export const adminApi = {
+    users(options: AdminUserQuery = {}): Promise<AdminUserPage> {
+        const query = buildQuery({
+            query: options.query,
+            page: options.page ?? 1,
+            page_size: options.pageSize ?? 20,
+        });
+        return request<AdminUserPage>(`/admin/users${query}`);
     },
 };

@@ -30,6 +30,8 @@ class UserOut(BaseModel):
     username: str
     email: str | None = None
     email_verified_at: datetime | None = None
+    role: str = "user"
+    last_login_at: datetime | None = None
     created_at: datetime
 
 
@@ -43,3 +45,29 @@ class LoginResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int          # 秒
     user: UserOut
+
+
+class ProfileStats(BaseModel):
+    hosted: int
+    joined: int
+    finished: int
+    total_minutes: int
+
+
+class ProfileOverview(BaseModel):
+    stats: ProfileStats
+
+
+class AdminUserOut(BaseModel):
+    id: int
+    username: str
+    email: str | None = None
+    role: str
+    created_at: datetime
+
+
+class AdminUserPage(BaseModel):
+    items: list[AdminUserOut]
+    total: int
+    page: int
+    page_size: int

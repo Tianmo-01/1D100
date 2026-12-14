@@ -80,6 +80,8 @@ def init_db() -> None:
                     email             VARCHAR(254) NULL,
                     email_verified_at DATETIME NULL,
                     password_hash     VARCHAR(255) NOT NULL,
+                    `role`            ENUM('user', 'admin') NOT NULL DEFAULT 'user',
+                    last_login_at     DATETIME NULL,
                     created_at        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY (id),
                     UNIQUE KEY uk_users_username (username),
@@ -98,6 +100,16 @@ def init_db() -> None:
             if not _column_exists(cur, "users", "email_verified_at"):
                 cur.execute(
                     "ALTER TABLE users ADD COLUMN email_verified_at DATETIME NULL AFTER email"
+                )
+            if not _column_exists(cur, "users", "role"):
+                cur.execute(
+                    "ALTER TABLE users ADD COLUMN `role` ENUM('user', 'admin') "
+                    "NOT NULL DEFAULT 'user' AFTER password_hash"
+                )
+            if not _column_exists(cur, "users", "last_login_at"):
+                cur.execute(
+                    "ALTER TABLE users ADD COLUMN last_login_at DATETIME NULL "
+                    "AFTER `role`"
                 )
             if not _index_exists(cur, "users", "uk_users_email"):
                 cur.execute(
@@ -118,6 +130,50 @@ def init_db() -> None:
                     PRIMARY KEY (id),
                     KEY idx_email_purpose_created (email, purpose, created_at),
                     KEY idx_expires (expires_at)
+                ) ENGINE=InnoDB
+                  DEFAULT CHARSET=utf8mb4
+                  COLLATE=utf8mb4_0900_ai_ci
+                """
+            )
+
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS game_sessions (
+                    id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                    title        VARCHAR(100) NOT NULL,
+                    description  VARCHAR(1000) NULL,
+                    status       ENUM(
+                                     'planned',
+                                     'ongoing',
+                                     'finished',
+                                     'cancelled'
+                                 ) NOT NULL DEFAULT 'planned',
+                    owner_id     BIGINT UNSIGNED NOT NULL,
+                    scheduled_at DATETIME NULL,
+                    started_at   DATETIME NULL,
+                    ended_at     DATETIME NULL,
+                    created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                                 ON UPDATE CURRENT_TIMESTAMP,
+                    PRIMARY KEY (id),
+                    KEY idx_game_sessions_owner (owner_id),
+                    KEY idx_game_sessions_status (status),
+                    KEY idx_game_sessions_created (created_at)
+                ) ENGINE=InnoDB
+                  DEFAULT CHARSET=utf8mb4
+                  COLLATE=utf8mb4_0900_ai_ci
+                """
+            )
+
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS game_session_participants (
+                    session_id BIGINT UNSIGNED NOT NULL,
+                    user_id    BIGINT UNSIGNED NOT NULL,
+                    `role`     ENUM('kp', 'player') NOT NULL DEFAULT 'player',
+                    joined_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (session_id, user_id),
+                    KEY idx_game_session_participants_user (user_id)
                 ) ENGINE=InnoDB
                   DEFAULT CHARSET=utf8mb4
                   COLLATE=utf8mb4_0900_ai_ci

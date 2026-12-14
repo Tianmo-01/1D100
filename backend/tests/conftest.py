@@ -4,6 +4,8 @@ import os
 os.environ["MYSQL_DATABASE"] = "d100_test"
 # 测试永远不连接真实 SMTP，避免依赖 .env 里的邮件配置
 os.environ["EMAIL_BACKEND"] = "console"
+# 管理员提升由测试自行 monkeypatch，避免受本地 .env 影响
+os.environ["ADMIN_USERNAMES"] = ""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -45,6 +47,8 @@ def clean_tables(client):
     conn = pool.connection()
     try:
         with conn.cursor() as cur:
+            cur.execute("DELETE FROM game_session_participants")
+            cur.execute("DELETE FROM game_sessions")
             cur.execute("DELETE FROM email_verification_codes")
             cur.execute("DELETE FROM users")
         conn.commit()

@@ -31,6 +31,13 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM = os.getenv("SMTP_FROM", "").strip() or SMTP_USERNAME
 SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "1D100").strip()
 
+# 逗号分隔的管理员用户名。启动后对应账号首次登录时会自动获得管理员角色。
+ADMIN_USERNAMES = {
+    name.strip().lower()
+    for name in os.getenv("ADMIN_USERNAMES", "").split(",")
+    if name.strip()
+}
+
 EMAIL_CODE_TTL_SECONDS = int(os.getenv("EMAIL_CODE_TTL_SECONDS", "600"))
 EMAIL_CODE_RESEND_SECONDS = int(os.getenv("EMAIL_CODE_RESEND_SECONDS", "60"))
 EMAIL_CODE_MAX_ATTEMPTS = int(os.getenv("EMAIL_CODE_MAX_ATTEMPTS", "5"))

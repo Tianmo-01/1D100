@@ -13,7 +13,7 @@ export default function LoginForm({
     onForgotPassword,
     notice,
 }: LoginFormProps) {
-    const { login, loginAsDemo } = useAuth();
+    const { login } = useAuth();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -47,18 +47,6 @@ export default function LoginForm({
             switchText="还没有账号？去注册"
             onSwitch={onSwitch}
             onSubmit={handleSubmit}
-            footer={
-                <section>
-                    <hr />
-                    <p>
-                        演示账号：<strong>demo</strong> /{' '}
-                        <strong>demo1234</strong>
-                    </p>
-                    <button type="button" onClick={loginAsDemo}>
-                        演示登录（无需后端）
-                    </button>
-                </section>
-            }
         >
             <label>
                 用户名
@@ -83,7 +71,11 @@ export default function LoginForm({
                 />
             </label>
 
-            <button type="button" onClick={onForgotPassword}>
+            <button
+                type="button"
+                className="link-button"
+                onClick={onForgotPassword}
+            >
                 忘记密码？
             </button>
         </AuthCard>

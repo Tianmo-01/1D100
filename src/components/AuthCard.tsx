@@ -30,7 +30,7 @@ export default function AuthCard({
     children,
 }: AuthCardProps) {
     return (
-        <form onSubmit={onSubmit}>
+        <form className="auth-card" onSubmit={onSubmit}>
             <h1>{title}</h1>
             <p>{subtitle}</p>
 
@@ -39,11 +39,19 @@ export default function AuthCard({
 
             {children}
 
-            <button type="submit" disabled={submitting}>
+            <button
+                type="submit"
+                className="button button-primary auth-submit"
+                disabled={submitting}
+            >
                 {submitting ? submittingText : submitText}
             </button>
 
-            <button type="button" onClick={onSwitch}>
+            <button
+                type="button"
+                className="button button-ghost auth-switch"
+                onClick={onSwitch}
+            >
                 {switchText}
             </button>
 

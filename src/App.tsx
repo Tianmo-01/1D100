@@ -3,28 +3,32 @@ import Dice from './components/Dice';
 import LoginForm from './components/LoginForm';
 import RegisterForm from './components/RegisterForm';
 import ResetPasswordForm from './components/ResetPasswordForm';
+import AppHeader, { type AppView } from './components/AppHeader';
+import PersonalCenter from './components/PersonalCenter';
 import type { User } from './api/client';
 import { AuthProvider, useAuth } from './auth/AuthContext';
-import { isDemoUser } from './auth/demoAccount';
 
 type AuthMode = 'login' | 'register' | 'reset';
 
 function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
-    return (
-        <div>
-            <header>
-                <h1>1D100--多功能网页跑团小工具</h1>
-                <p>车卡、地图、对话、骰子，一起搞定</p>
-                <p>
-                    当前用户：{user.username}
-                    {isDemoUser(user) && <span>（演示账号）</span>}
-                    <button type="button" onClick={onLogout}>
-                        退出登录
-                    </button>
-                </p>
-            </header>
+    const [view, setView] = useState<AppView>('dice');
 
-            <Dice />
+    return (
+        <div className="app-shell">
+            <AppHeader
+                user={user}
+                view={view}
+                onNavigate={setView}
+                onLogout={onLogout}
+            />
+
+            <main className="app-main">
+                {view === 'dice' ? (
+                    <Dice />
+                ) : (
+                    <PersonalCenter user={user} />
+                )}
+            </main>
         </div>
     );
 }
