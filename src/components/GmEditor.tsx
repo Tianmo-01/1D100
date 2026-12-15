@@ -15,8 +15,19 @@ const KIND_LABEL: Record<Setkind, string> = {
 
 export default function GmEditor({system,onChange}: Props) {
     const [selectedId, setSelectId] = useState<string>(system.sets[0]?.id ?? '');
+    const [showNew, setShowNew] = useState(false);
+    const [newName, setNewName] = useState('');
+    const [newKind, setNewKind] = useState<Setkind>('points');
+    const [newSingle, setNewSingle] = useState(false);
 
     const selected = system.sets.find(s => s.id === selectedId);
+
+    function confirmNew() {
+        const next = addSet(system, newKind, newName.trim() || '未命名集', newSingle);
+        onChange(next);
+        setSelectId(next.sets[next.sets.length - 1].id);
+        setShowNew(false);
+    }
 
     return(
         <div style={{ display:'flex', gap:20}}>
@@ -36,9 +47,10 @@ export default function GmEditor({system,onChange}: Props) {
 
                 <button
                     onClick={() => {
-                        const next = addSet(system, 'points', '新建集');
-                        onChange(next);
-                        setSelectId(next.sets[next.sets.length - 1].id);
+                        setNewName('新建集');
+                        setNewKind('points');
+                        setNewSingle(false);
+                        setShowNew(true);
                     }}
                 >新建集</button>
 
@@ -59,6 +71,53 @@ export default function GmEditor({system,onChange}: Props) {
                     ))}
                 </ul>
             </aside>
+                        {showNew && (
+                <div style={{
+                    position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                    <div style={{ background: '#fff', padding: 20, borderRadius: 8, width: 360 }}>
+                        <h3 style={{ marginTop: 0 }}>新建集</h3>
+
+                        <div style={{ marginBottom: 10 }}>
+                            <div>集名称</div>
+                            <input
+                                value={newName}
+                                onChange={e => setNewName(e.target.value)}
+                                style={{ width: '100%' }}
+                            />
+                        </div>
+
+                        <div style={{ marginBottom: 10 }}>
+                            <div>集类型</div>
+                            <select
+                                value={newKind}
+                                onChange={e => setNewKind(e.target.value as Setkind)}
+                            >
+                                <option value="points">点数集</option>
+                                <option value="tags">标签集</option>
+                                <option value="text">文本集</option>
+                            </select>
+                        </div>
+
+                        {newKind === 'points' && (
+                            <label style={{ display: 'block', marginBottom: 12 }}>
+                                <input
+                                    type="checkbox"
+                                    checked={newSingle}
+                                    onChange={e => setNewSingle(e.target.checked)}
+                                />
+                                是否作为单点数集
+                            </label>
+                        )}
+
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                            <button onClick={() => setShowNew(false)}>取消</button>
+                            <button onClick={confirmNew}>确定</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
