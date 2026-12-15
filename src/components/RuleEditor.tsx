@@ -10,6 +10,7 @@ import {
     setTagEffects,
     setVariableCost,
 } from "../lib/template";
+import { poolsOf } from "../lib/character";
 
 interface Props {
     system: GameSystem;
@@ -49,11 +50,7 @@ const TABS: RuleTab[] = ['layout', 'points', 'tags'];
 export default function RuleEditor({ system, onChange }: Props) {
     const [tab, setTab] = useState<RuleTab>('layout');
 
-    const pools: Pool[] = system.sets.flatMap(s =>
-        s.kind === 'points' && s.isSingle
-            ? s.variables.map(v => ({ id: v.id, name: v.name, setName: s.name }))
-            : [],
-    );
+    const pools: Pool[] = poolsOf(system);
 
     const vars: VarRef[] = system.sets.flatMap(s =>
         s.kind === 'points' && !s.isSingle

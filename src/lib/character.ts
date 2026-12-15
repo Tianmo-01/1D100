@@ -27,7 +27,6 @@ export function saveCharacter(character: Character): void {
     }
 }
 
-//找变量
 export function findVariable(
     system: GameSystem,
     variableId: string,
@@ -40,8 +39,7 @@ export function findVariable(
     return null;
 }
 
-//找标签
-export function findTag(system: GameSystem, tagId: string): Tag | null {
+function findTag(system: GameSystem, tagId: string): Tag | null {
     for (const s of system.sets) {
         if (s.kind !== 'tags') continue;
         const t = s.tags.find(x => x.id === tagId);
@@ -51,20 +49,14 @@ export function findTag(system: GameSystem, tagId: string): Tag | null {
 }
 
 //所有池：单点数集里的变量
-export function poolsOf(system: GameSystem): { variable: Variable; setName: string }[] {
+export function poolsOf(system: GameSystem): { id: string; name: string; setName: string }[] {
     return system.sets.flatMap(s =>
         s.kind === 'points' && s.isSingle
-            ? s.variables.map(v => ({ variable: v, setName: s.name }))
+            ? s.variables.map(v => ({ id: v.id, name: v.name, setName: s.name }))
             : [],
     );
 }
 
-//槽位名字，找不到时回退成 id
-export function nameOfVariable(system: GameSystem, variableId: string): string {
-    return findVariable(system, variableId)?.variable.name ?? variableId;
-}
-
-//已选标签带来的效果合计
 export function effectOf(system: GameSystem, character: Character, variableId: string): number {
     let sum = 0;
     for (const s of system.sets) {
@@ -90,7 +82,7 @@ export function valueOf(system: GameSystem, character: Character, variableId: st
     return clamp(raw, v.min ?? -Infinity, v.max ?? Infinity);
 }
 
-export function clamp(value: number, min: number, max: number): number {
+function clamp(value: number, min: number, max: number): number {
     return Math.min(Math.max(value, min), max);
 }
 
@@ -167,8 +159,7 @@ export function canPickTag(system: GameSystem, character: Character, tag: Tag): 
     return true;
 }
 
-//两个标签是否对立
-export function conflictOf(system: GameSystem, aId: string, bId: string): boolean {
+function conflictOf(system: GameSystem, aId: string, bId: string): boolean {
     if (aId === bId) return true;
     const a = findTag(system, aId);
     const b = findTag(system, bId);

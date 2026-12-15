@@ -12,14 +12,3 @@ export function createSystem(name = '未命名规则'):GameSystem
         sets:[],
     };
 }
-
-//复制模板
-export function cloneSystem(source:GameSystem,name:string):GameSystem
-{
-    return{
-        ...JSON.parse(JSON.stringify(source)) as GameSystem,
-        id:'sys_' + Math.random().toString(36).slice(2,8),
-        name,
-        version:1,
-    };
-}

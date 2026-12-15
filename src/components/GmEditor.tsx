@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { GameSet, GameSystem, Setkind, Tag, TextItem, Variable } from "../types/system";
-import { addSet } from "../lib/template";
+import { addSet, removeSet } from "../lib/template";
 import RuleEditor from "./RuleEditor";
 
 interface Props {
@@ -62,7 +62,7 @@ export default function GmEditor({system,onChange}: Props) {
         if (!menu) return;
         const id = menu.setId;
         if (!window.confirm('确定删除这个集吗？')) return;
-        const next = { ...system, sets: system.sets.filter(s => s.id !== id) };
+        const next = removeSet(system, id);
         onChange(next);
         if (id === selectedId) {
             const first = next.sets[0];

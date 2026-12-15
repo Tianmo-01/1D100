@@ -1,4 +1,4 @@
-//GM自定义面板喵
+//模板数据类型
 
 //集类型
 export type Setkind = 'tags' | 'points' | 'text';
@@ -75,5 +75,3 @@ export interface GameSystem
     version: number;
     sets: GameSet[];
 }
-
-
