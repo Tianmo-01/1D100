@@ -173,9 +173,6 @@ function PointsTable({
     return (
         <>
             <h2>点数消耗</h2>
-            <p style={{ color: '#666', fontSize: 13 }}>
-                选一个消耗池：升 1 点扣 up，降 1 点退 down。地板就是集设置里的下限 min（这里只读）。
-            </p>
 
             {pools.length === 0 && (
                 <p style={{ color: '#a60' }}>还没有单点数集，先去集设置新建一个当作消耗池</p>
@@ -266,7 +263,7 @@ function PointsTable({
                                 <td>
                                     {warn && (
                                         <span style={{ color: '#a60', whiteSpace: 'nowrap' }}>
-                                            返还大于消耗，玩家可循环刷点
+                                            返还大于消耗！
                                         </span>
                                     )}
                                 </td>
@@ -302,7 +299,7 @@ function TagsRules({
         <>
             <h2>标签规则</h2>
             <p style={{ color: '#666', fontSize: 13 }}>
-                效果 = 选中后加减属性；点数变化 = 正数扣点、负数返还（比如负面特质给 1 点就填 -1）。
+                效果 = 选中后加减属性；点数变化 = 正数扣点、负数返还。
             </p>
 
             {sets.length === 0 && <p>还没有标签集，先去集设置新建</p>}
