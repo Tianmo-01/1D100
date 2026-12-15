@@ -21,6 +21,9 @@ export default function GmEditor({system,onChange}: Props) {
     const [newName, setNewName] = useState('');
     const [newKind, setNewKind] = useState<Setkind>('points');
     const [newSingle, setNewSingle] = useState(false);
+    const [pickSet, setPickSet] = useState<Record<string, string>>({});
+    const [menu, setMenu] = useState<{ x: number; y: number; setId: string } | null>(null);
+    const [clipboard, setClipboard] = useState<GameSet | null>(null);
 
     const selected = system.sets.find(s => s.id === selectedId);
     const dirty = !!draft && !!selected && JSON.stringify(draft) !== JSON.stringify(selected);
@@ -30,6 +33,41 @@ export default function GmEditor({system,onChange}: Props) {
         const s = system.sets.find(x => x.id === id);
         setSelectId(id);
         setDraft(s ? structuredClone(s) : null);
+    }
+
+    function copySet() {
+        if (!menu) return;
+        const s = system.sets.find(x => x.id === menu.setId);
+        if (s) setClipboard(structuredClone(s));
+        setMenu(null);
+    }
+
+    function pasteSet() {
+        if (!clipboard) return;
+        const copy: GameSet = {
+            ...structuredClone(clipboard),
+            id: 'set_' + Math.random().toString(36).slice(2, 8),
+            name: clipboard.name + ' 副本',
+        };
+        const next = { ...system, sets: [...system.sets, copy] };
+        onChange(next);
+        setSelectId(copy.id);
+        setDraft(structuredClone(copy));
+        setMenu(null);
+    }
+
+    function deleteSet() {
+        if (!menu) return;
+        const id = menu.setId;
+        if (!window.confirm('确定删除这个集吗？')) return;
+        const next = { ...system, sets: system.sets.filter(s => s.id !== id) };
+        onChange(next);
+        if (id === selectedId) {
+            const first = next.sets[0];
+            setSelectId(first ? first.id : '');
+            setDraft(first ? structuredClone(first) : null);
+        }
+        setMenu(null);
     }
 
     function saveDraft() {
@@ -105,7 +143,7 @@ export default function GmEditor({system,onChange}: Props) {
     }
 
     return(
-        <div style={{ display:'flex', gap:20}}>
+        <div style={{ display:'flex', gap:20}} onClick={() => menu && setMenu(null)}>
             <section style={{ flex: 1 }}>
                 {draft ? (
                     <>
@@ -270,7 +308,7 @@ export default function GmEditor({system,onChange}: Props) {
                                                 <td>
                                                     {(t.excludes ?? []).map(id => (
                                                         <span key={id} style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
-                                                            {tagLabel(system, id)}
+                                                            {labelOf(system, id)}
                                                             <button
                                                                 onClick={() =>
                                                                     updateDraftTag(i, {
@@ -283,21 +321,38 @@ export default function GmEditor({system,onChange}: Props) {
                                                         </span>
                                                     ))}
                                                     <select
-                                                        value=""
-                                                        onChange={e => {
-                                                            if (e.target.value) addExclude(i, e.target.value);
-                                                        }}
+                                                        value={pickSet['ex-' + i] ?? ''}
+                                                        onChange={e =>
+                                                            setPickSet({ ...pickSet, ['ex-' + i]: e.target.value })
+                                                        }
                                                     >
-                                                        <option value="">+ 对立</option>
+                                                        <option value="">+ 对立 · 选择集</option>
                                                         {system.sets
-                                                            .filter(s => s.kind === 'tags')
-                                                            .flatMap(s => s.tags.filter(x => x.id !== t.id))
-                                                            .map(x => (
-                                                                <option key={x.id} value={x.id}>
-                                                                    {x.name}
+                                                            .filter(s => s.kind === 'points' || s.kind === 'tags')
+                                                            .map(s => (
+                                                                <option key={s.id} value={s.id}>
+                                                                    {s.name}
                                                                 </option>
                                                             ))}
                                                     </select>
+                                                    {pickSet['ex-' + i] && (
+                                                        <select
+                                                            value=""
+                                                            onChange={e => {
+                                                                if (e.target.value) {
+                                                                    addExclude(i, e.target.value);
+                                                                    setPickSet({ ...pickSet, ['ex-' + i]: '' });
+                                                                }
+                                                            }}
+                                                        >
+                                                            <option value="">选择元素</option>
+                                                            {elementsOf(system, pickSet['ex-' + i]).filter(el => el.id !== t.id).map(el => (
+                                                                <option key={el.id} value={el.id}>
+                                                                    {el.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    )}
                                                 </td>
                                                 <td>
                                                     {(t.effects ?? []).map((ef, j) => (
@@ -321,22 +376,38 @@ export default function GmEditor({system,onChange}: Props) {
                                                         </span>
                                                     ))}
                                                     <select
-                                                        value=""
-                                                        onChange={e => {
-                                                            if (e.target.value) addEffect(i, e.target.value);
-                                                        }}
+                                                        value={pickSet['ef-' + i] ?? ''}
+                                                        onChange={e =>
+                                                            setPickSet({ ...pickSet, ['ef-' + i]: e.target.value })
+                                                        }
                                                     >
-                                                        <option value="">+ 效果</option>
-                                                        {system.sets.flatMap(s =>
-                                                            s.kind === 'points' && !s.isSingle
-                                                                ? s.variables.map(v => (
-                                                                      <option key={v.id} value={v.id}>
-                                                                          {v.name}
-                                                                      </option>
-                                                                  ))
-                                                                : [],
-                                                        )}
+                                                        <option value="">+ 效果 · 选择集</option>
+                                                        {system.sets
+                                                            .filter(s => s.kind === 'points')
+                                                            .map(s => (
+                                                                <option key={s.id} value={s.id}>
+                                                                    {s.name}
+                                                                </option>
+                                                            ))}
                                                     </select>
+                                                    {pickSet['ef-' + i] && (
+                                                        <select
+                                                            value=""
+                                                            onChange={e => {
+                                                                if (e.target.value) {
+                                                                    addEffect(i, e.target.value);
+                                                                    setPickSet({ ...pickSet, ['ef-' + i]: '' });
+                                                                }
+                                                            }}
+                                                        >
+                                                            <option value="">选择元素</option>
+                                                            {elementsOf(system, pickSet['ef-' + i]).map(el => (
+                                                                <option key={el.id} value={el.id}>
+                                                                    {el.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    )}
                                                 </td>
                                                 <td>
                                                     {t.cost && (
@@ -361,22 +432,38 @@ export default function GmEditor({system,onChange}: Props) {
                                                         </span>
                                                     )}
                                                     <select
-                                                        value=""
-                                                        onChange={e => {
-                                                            if (e.target.value) setCost(i, e.target.value);
-                                                        }}
+                                                        value={pickSet['co-' + i] ?? ''}
+                                                        onChange={e =>
+                                                            setPickSet({ ...pickSet, ['co-' + i]: e.target.value })
+                                                        }
                                                     >
-                                                        <option value="">+ 消耗</option>
-                                                        {system.sets.flatMap(s =>
-                                                            s.kind === 'points' && s.isSingle
-                                                                ? s.variables.map(v => (
-                                                                      <option key={v.id} value={v.id}>
-                                                                          {v.name}
-                                                                      </option>
-                                                                  ))
-                                                                : [],
-                                                        )}
+                                                        <option value="">+ 消耗 · 选择集</option>
+                                                        {system.sets
+                                                            .filter(s => s.kind === 'points')
+                                                            .map(s => (
+                                                                <option key={s.id} value={s.id}>
+                                                                    {s.name}
+                                                                </option>
+                                                            ))}
                                                     </select>
+                                                    {pickSet['co-' + i] && (
+                                                        <select
+                                                            value=""
+                                                            onChange={e => {
+                                                                if (e.target.value) {
+                                                                    setCost(i, e.target.value);
+                                                                    setPickSet({ ...pickSet, ['co-' + i]: '' });
+                                                                }
+                                                            }}
+                                                        >
+                                                            <option value="">选择元素</option>
+                                                            {elementsOf(system, pickSet['co-' + i]).map(el => (
+                                                                <option key={el.id} value={el.id}>
+                                                                    {el.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    )}
                                                 </td>
                                                 <td>
                                                     <button
@@ -498,6 +585,10 @@ export default function GmEditor({system,onChange}: Props) {
                         <li
                             key={s.id}
                             onClick={() => selectSet(s.id)}
+                            onContextMenu={e => {
+                                e.preventDefault();
+                                setMenu({ x: e.clientX, y: e.clientY, setId: s.id });
+                            }}
                             style={{
                                 cursor: 'pointer',
                                 padding: '4px 6px',
@@ -510,6 +601,21 @@ export default function GmEditor({system,onChange}: Props) {
                     ))}
                 </ul>
             </aside>
+
+            {menu && (
+                <div
+                    onClick={e => e.stopPropagation()}
+                    style={{
+                        position: 'fixed', left: menu.x, top: menu.y, zIndex: 1000,
+                        background: '#fff', border: '1px solid #ccc', borderRadius: 4,
+                        padding: 4, minWidth: 80, boxShadow: '0 2px 8px rgba(0,0,0,.15)',
+                    }}
+                >
+                    <div onClick={copySet} style={{ padding: '4px 10px', cursor: 'pointer' }}>复制</div>
+                    <div onClick={pasteSet} style={{ padding: '4px 10px', cursor: 'pointer' }}>粘贴</div>
+                    <div onClick={deleteSet} style={{ padding: '4px 10px', cursor: 'pointer' }}>删除</div>
+                </div>
+            )}
                         {showNew && (
                 <div style={{
                     position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)',
@@ -582,4 +688,25 @@ function tagLabel(system: GameSystem, id: string): string {
         if (t) return t.name;
     }
     return id;
+}
+
+function labelOf(system: GameSystem, id: string): string {
+    for (const s of system.sets) {
+        if (s.kind === 'points') {
+            const v = s.variables.find(x => x.id === id);
+            if (v) return v.name;
+        } else if (s.kind === 'tags') {
+            const t = s.tags.find(x => x.id === id);
+            if (t) return t.name;
+        }
+    }
+    return id;
+}
+
+function elementsOf(system: GameSystem, setId: string): { id: string; name: string }[] {
+    const s = system.sets.find(x => x.id === setId);
+    if (!s) return [];
+    if (s.kind === 'points') return s.variables.map(v => ({ id: v.id, name: v.name }));
+    if (s.kind === 'tags') return s.tags.map(t => ({ id: t.id, name: t.name }));
+    return [];
 }
