@@ -5,6 +5,7 @@ import RegisterForm from './components/RegisterForm';
 import ResetPasswordForm from './components/ResetPasswordForm';
 import AppHeader, { type AppView } from './components/AppHeader';
 import PersonalCenter from './components/PersonalCenter';
+import SheetApp from './components/SheetApp';
 import type { User } from './api/client';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 
@@ -25,6 +26,8 @@ function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
             <main className="app-main">
                 {view === 'dice' ? (
                     <Dice />
+                ) : view === 'character' ? (
+                    <SheetApp />
                 ) : (
                     <PersonalCenter user={user} />
                 )}
