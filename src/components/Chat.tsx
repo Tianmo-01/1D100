@@ -174,7 +174,7 @@ export default function Chat({ isGM = true }: ChatProps) {
             setPersonaError('先输入名字');
             return;
         }
-        if (name === ME.name || name === '我自己' || personas.some((persona) => persona.name === name)) {
+        if (name === ME.name || name === '名称' || personas.some((persona) => persona.name === name)) {
             setPersonaError('这个名字已经存在');
             return;
         }
@@ -203,9 +203,6 @@ export default function Chat({ isGM = true }: ChatProps) {
         <div className="chat-shell">
             <header className="chat-topbar">
                 <span className="chat-room-btn">主聊天室</span>
-                <span className={`chat-role-chip${isGM ? '' : ' chat-role-chip-player'}`}>
-                    我是{isGM ? 'GM' : '玩家'}
-                </span>
             </header>
 
             <div className="chat-messages" ref={listRef}>
