@@ -3,6 +3,7 @@ import { createSystem } from "./lib/system";
 import { loadTemplates,saveTemplates,type TemplateStore } from "./lib/storage";
 import type { GameSystem } from "./types/system";
 import GmEditor from "./components/GmEditor";
+import PlayerSheet from "./components/PlayerSheet";
 
 type Tab = 'sheet' | 'gm';
 
@@ -88,10 +89,7 @@ export default function App()
                     {tab === 'gm'?(
                         <GmEditor system={active} onChange={updateActive}/>
                     ):(
-                        <section>
-                            <h2>玩家界面·车卡人物</h2>
-                            <p>下一步实现车卡功能</p>
-                        </section>
+                        <PlayerSheet key={active.id} system={active}/>
                     )}
 
                     <hr />

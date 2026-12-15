@@ -32,6 +32,26 @@ export function setSingle(system: GameSystem, setId: string, isSingle: boolean):
     return mapSet(system, setId, s => (s.kind === 'points' ? {...s, isSingle }: s));
 }
 
+//标签集是否可多选
+export function setMultiple(system: GameSystem, setId: string, multiple: boolean): GameSystem {
+    return mapSet(system, setId, s => (s.kind === 'tags' ? { ...s, multiple } : s));
+}
+
+//是否显示在玩家角色卡
+export function setSetHidden(system: GameSystem, setId: string, hidden: boolean): GameSystem {
+    return mapSet(system, setId, s => ({ ...s, hidden }));
+}
+
+//集顺序：dir 为 -1 上移，1 下移
+export function moveSet(system: GameSystem, setId: string, dir: -1 | 1): GameSystem {
+    const index = system.sets.findIndex(s => s.id === setId);
+    const target = index + dir;
+    if (index < 0 || target < 0 || target >= system.sets.length) return system;
+    const sets = [...system.sets];
+    [sets[index], sets[target]] = [sets[target], sets[index]];
+    return { ...system, sets };
+}
+
 //点数集
 
 export function addVariable(system: GameSystem, setId: string, name = '新元素'): GameSystem {
@@ -56,6 +76,20 @@ export function removeVariable(system: GameSystem, setId: string, variableId: st
     );
 }
 
+//点数消耗规则：pool 为单点数集中的变量 id
+export function setVariableCost(
+    system: GameSystem,
+    setId: string,
+    variableId: string,
+    cost: { pool: string; up: number; down: number } | undefined,
+): GameSystem {
+    return mapSet(system, setId, s =>
+        s.kind === 'points'
+            ? { ...s, variables: s.variables.map(v => (v.id === variableId ? { ...v, cost } : v)) }
+            : s,
+    );
+}
+
 //标签集
 export function addTag(system: GameSystem, setId: string, name = '新元素'): GameSystem {
     return mapSet(system, setId, s =>
@@ -72,6 +106,30 @@ export function updateTag(system: GameSystem, setId: string, tagId: string, patc
 
 export function removeTag(system: GameSystem, setId: string, tagId:string): GameSystem {
     return mapSet(system, setId, s => (s.kind === 'tags' ? { ...s, tags: s.tags.filter(t => t.id !== tagId)} : s))
+}
+
+//标签效果
+export function setTagEffects(
+    system: GameSystem,
+    setId: string,
+    tagId: string,
+    effects: { variableId: string; delta: number }[],
+): GameSystem {
+    return mapSet(system, setId, s =>
+        s.kind === 'tags' ? { ...s, tags: s.tags.map(t => (t.id === tagId ? { ...t, effects } : t)) } : s,
+    );
+}
+
+//标签点数变化：delta 正=扣点，负=得点
+export function setTagCosts(
+    system: GameSystem,
+    setId: string,
+    tagId: string,
+    costs: { variable: string; delta: number }[],
+): GameSystem {
+    return mapSet(system, setId, s =>
+        s.kind === 'tags' ? { ...s, tags: s.tags.map(t => (t.id === tagId ? { ...t, costs } : t)) } : s,
+    );
 }
 
 export function addTextItem(system: GameSystem, setId: string, name = '新元素'): GameSystem {

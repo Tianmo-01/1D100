@@ -12,6 +12,8 @@ export interface Variable
     initial?:number;
     min?:number;
     max?:number;
+    //点数消耗：pool 为单点数集中的变量 id
+    cost?: { pool: string; up: number; down: number };
 }
 
 
@@ -22,7 +24,8 @@ export interface Tag
     description?:string;
     excludes?:string[];
     effects?:{ variableId: string; delta: number}[];
-    cost?: { variable: string; up: number };
+    //点数变化：正=扣点，负=得点，可关联多个池
+    costs?: { variable: string; delta: number }[];
 }
 
 
@@ -39,6 +42,8 @@ interface BaseSet
     id: string;
     name: string;
     kind: Setkind;
+    //是否显示在玩家角色卡上
+    hidden?: boolean;
 }
 
 export interface PointsSet extends BaseSet
@@ -51,6 +56,7 @@ export interface PointsSet extends BaseSet
 export interface TagsSet extends BaseSet
 {
     kind: 'tags';
+    multiple?: boolean;
     tags: Tag[];
 }
 

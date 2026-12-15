@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GameSet, GameSystem, Setkind, Tag, TextItem, Variable } from "../types/system";
 import { addSet } from "../lib/template";
+import RuleEditor from "./RuleEditor";
 
 interface Props {
     system: GameSystem;
@@ -24,6 +25,7 @@ export default function GmEditor({system,onChange}: Props) {
     const [pickSet, setPickSet] = useState<Record<string, string>>({});
     const [menu, setMenu] = useState<{ x: number; y: number; setId: string } | null>(null);
     const [clipboard, setClipboard] = useState<GameSet | null>(null);
+    const [panel, setPanel] = useState<'sets' | 'rules'>('sets');
 
     const selected = system.sets.find(s => s.id === selectedId);
     const dirty = !!draft && !!selected && JSON.stringify(draft) !== JSON.stringify(selected);
@@ -121,29 +123,26 @@ export default function GmEditor({system,onChange}: Props) {
         updateDraftTag(tagIndex, { excludes: [...excludes, target] });
     }
 
-    function addEffect(tagIndex: number, variableId: string) {
-        if (!draft || draft.kind !== 'tags' || !variableId) return;
-        const tag = draft.tags[tagIndex];
-        if (!tag) return;
-        updateDraftTag(tagIndex, { effects: [...(tag.effects ?? []), { variableId, delta: 1 }] });
-    }
+    const tabs = (
+        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <button onClick={() => setPanel('sets')}>集设置</button>
+            <button onClick={() => setPanel('rules')}>规则构建</button>
+        </div>
+    );
 
-    function setEffectDelta(tagIndex: number, effectIndex: number, delta: number) {
-        if (!draft || draft.kind !== 'tags') return;
-        const tag = draft.tags[tagIndex];
-        if (!tag) return;
-        updateDraftTag(tagIndex, {
-            effects: (tag.effects ?? []).map((e, i) => (i === effectIndex ? { ...e, delta } : e)),
-        });
-    }
-
-    function setCost(tagIndex: number, variable: string) {
-        if (!draft || draft.kind !== 'tags' || !variable) return;
-        updateDraftTag(tagIndex, { cost: { variable, up: 1 } });
+    if (panel === 'rules') {
+        return (
+            <div>
+                {tabs}
+                <RuleEditor system={system} onChange={onChange} />
+            </div>
+        );
     }
 
     return(
-        <div style={{ display:'flex', gap:20}} onClick={() => menu && setMenu(null)}>
+        <div>
+            {tabs}
+            <div style={{ display:'flex', gap:20}} onClick={() => menu && setMenu(null)}>
             <section style={{ flex: 1 }}>
                 {draft ? (
                     <>
@@ -285,8 +284,6 @@ export default function GmEditor({system,onChange}: Props) {
                                             <th>元素名</th>
                                             <th>描述</th>
                                             <th>对立</th>
-                                            <th>效果</th>
-                                            <th>消耗</th>
                                             <th></th>
                                         </tr>
                                     </thead>
@@ -347,117 +344,6 @@ export default function GmEditor({system,onChange}: Props) {
                                                         >
                                                             <option value="">选择元素</option>
                                                             {elementsOf(system, pickSet['ex-' + i]).filter(el => el.id !== t.id).map(el => (
-                                                                <option key={el.id} value={el.id}>
-                                                                    {el.name}
-                                                                </option>
-                                                            ))}
-                                                        </select>
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    {(t.effects ?? []).map((ef, j) => (
-                                                        <span key={j} style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
-                                                            {varLabel(system, ef.variableId)}
-                                                            <input
-                                                                type="number"
-                                                                style={{ width: 56 }}
-                                                                value={ef.delta}
-                                                                onChange={e => setEffectDelta(i, j, Number(e.target.value) || 0)}
-                                                            />
-                                                            <button
-                                                                onClick={() =>
-                                                                    updateDraftTag(i, {
-                                                                        effects: (t.effects ?? []).filter((_, k) => k !== j),
-                                                                    })
-                                                                }
-                                                            >
-                                                                ✕
-                                                            </button>
-                                                        </span>
-                                                    ))}
-                                                    <select
-                                                        value={pickSet['ef-' + i] ?? ''}
-                                                        onChange={e =>
-                                                            setPickSet({ ...pickSet, ['ef-' + i]: e.target.value })
-                                                        }
-                                                    >
-                                                        <option value="">+ 效果 · 选择集</option>
-                                                        {system.sets
-                                                            .filter(s => s.kind === 'points')
-                                                            .map(s => (
-                                                                <option key={s.id} value={s.id}>
-                                                                    {s.name}
-                                                                </option>
-                                                            ))}
-                                                    </select>
-                                                    {pickSet['ef-' + i] && (
-                                                        <select
-                                                            value=""
-                                                            onChange={e => {
-                                                                if (e.target.value) {
-                                                                    addEffect(i, e.target.value);
-                                                                    setPickSet({ ...pickSet, ['ef-' + i]: '' });
-                                                                }
-                                                            }}
-                                                        >
-                                                            <option value="">选择元素</option>
-                                                            {elementsOf(system, pickSet['ef-' + i]).map(el => (
-                                                                <option key={el.id} value={el.id}>
-                                                                    {el.name}
-                                                                </option>
-                                                            ))}
-                                                        </select>
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    {t.cost && (
-                                                        <span style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
-                                                            {varLabel(system, t.cost.variable)}
-                                                            <input
-                                                                type="number"
-                                                                style={{ width: 56 }}
-                                                                value={t.cost.up}
-                                                                onChange={e =>
-                                                                    updateDraftTag(i, {
-                                                                        cost: {
-                                                                            variable: t.cost!.variable,
-                                                                            up: Number(e.target.value) || 0,
-                                                                        },
-                                                                    })
-                                                                }
-                                                            />
-                                                            <button onClick={() => updateDraftTag(i, { cost: undefined })}>
-                                                                ✕
-                                                            </button>
-                                                        </span>
-                                                    )}
-                                                    <select
-                                                        value={pickSet['co-' + i] ?? ''}
-                                                        onChange={e =>
-                                                            setPickSet({ ...pickSet, ['co-' + i]: e.target.value })
-                                                        }
-                                                    >
-                                                        <option value="">+ 消耗 · 选择集</option>
-                                                        {system.sets
-                                                            .filter(s => s.kind === 'points')
-                                                            .map(s => (
-                                                                <option key={s.id} value={s.id}>
-                                                                    {s.name}
-                                                                </option>
-                                                            ))}
-                                                    </select>
-                                                    {pickSet['co-' + i] && (
-                                                        <select
-                                                            value=""
-                                                            onChange={e => {
-                                                                if (e.target.value) {
-                                                                    setCost(i, e.target.value);
-                                                                    setPickSet({ ...pickSet, ['co-' + i]: '' });
-                                                                }
-                                                            }}
-                                                        >
-                                                            <option value="">选择元素</option>
-                                                            {elementsOf(system, pickSet['co-' + i]).map(el => (
                                                                 <option key={el.id} value={el.id}>
                                                                     {el.name}
                                                                 </option>
@@ -684,6 +570,7 @@ export default function GmEditor({system,onChange}: Props) {
                     </div>
                 </div>
             )}
+            </div>
         </div>
     );
 }
@@ -691,24 +578,6 @@ export default function GmEditor({system,onChange}: Props) {
 function toNum(text: string): number | undefined {
     if (text.trim() === '') return undefined;
     return Number(text);
-}
-
-function varLabel(system: GameSystem, id: string): string {
-    for (const s of system.sets) {
-        if (s.kind !== 'points') continue;
-        const v = s.variables.find(x => x.id === id);
-        if (v) return v.name;
-    }
-    return id;
-}
-
-function tagLabel(system: GameSystem, id: string): string {
-    for (const s of system.sets) {
-        if (s.kind !== 'tags') continue;
-        const t = s.tags.find(x => x.id === id);
-        if (t) return t.name;
-    }
-    return id;
 }
 
 function labelOf(system: GameSystem, id: string): string {
