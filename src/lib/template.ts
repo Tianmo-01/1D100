@@ -58,6 +58,21 @@ export function setVariableCost(
     );
 }
 
+//把一个集的所有变量统一绑定到某个池；pool 为空表示清除
+export function applyPoolToSet(
+    system: GameSystem,
+    setId: string,
+    pool: string | undefined,
+    up: number,
+    down: number,
+): GameSystem {
+    return mapSet(system, setId, s =>
+        s.kind === 'points'
+            ? { ...s, variables: s.variables.map(v => ({ ...v, cost: pool ? { pool, up, down } : undefined })) }
+            : s,
+    );
+}
+
 //标签效果
 export function setTagEffects(
     system: GameSystem,

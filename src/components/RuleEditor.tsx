@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { GameSystem, Setkind } from "../types/system";
 import {
+    applyPoolToSet,
     moveSet,
     setMultiple,
     setSetHidden,
@@ -161,11 +162,7 @@ function PointsTable({
     onChange: (next: GameSystem) => void;
     pools: Pool[];
 }) {
-    const rows = system.sets.flatMap(s =>
-        s.kind === 'points' && !s.isSingle
-            ? s.variables.map(v => ({ variable: v, setId: s.id, setName: s.name }))
-            : [],
-    );
+    const groups = system.sets.filter(s => s.kind === 'points' && !s.isSingle);
 
     return (
         <>
@@ -175,28 +172,40 @@ function PointsTable({
                 <p style={{ color: '#a60' }}>还没有单点数集，先去集设置新建一个当作消耗池</p>
             )}
 
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead>
-                    <tr>
-                        <th align="left">变量</th>
-                        <th align="left">所属集</th>
-                        <th align="left">最小值</th>
-                        <th align="left">消耗池</th>
-                        <th align="left">加点消耗</th>
-                        <th align="left">降点返还</th>
-                        <th align="left"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {rows.map(({ variable: v, setId, setName }) => {
-                        const cost = v.cost;
-                        const warn = !!cost && cost.down > cost.up;
+            {groups.length === 0 && <p>还没有普通点数集的元素</p>}
 
-                        return (
-                            <tr key={v.id} style={{ borderTop: '1px solid #eee' }}>
-                                <td>{v.name}</td>
-                                <td>{setName}</td>
-                                <td>{v.min ?? '—'}</td>
+            {system.sets.map(s => {
+                if (s.kind !== 'points' || s.isSingle) return null;
+
+                return (
+                    <details key={s.id} open style={{ marginBottom: 16 }}>
+                        <summary style={{ cursor: 'pointer', fontWeight: 'bold', padding: '4px 0' }}>
+                            {s.name}（{s.variables.length} 个变量）
+                        </summary>
+
+                        <BatchBar system={system} setId={s.id} pools={pools} onChange={onChange} />
+
+                        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                            <thead>
+                                <tr>
+                                    <th align="left">变量</th>
+                                    <th align="left">最小值</th>
+                                    <th align="left">消耗池</th>
+                                    <th align="left">加点消耗</th>
+                                    <th align="left">降点返还</th>
+                                    <th align="left"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {s.variables.map(v => {
+                                    const setId = s.id;
+                                    const cost = v.cost;
+                                    const warn = !!cost && cost.down > cost.up;
+
+                                    return (
+                                        <tr key={v.id} style={{ borderTop: '1px solid #eee' }}>
+                                            <td>{v.name}</td>
+                                            <td>{v.min ?? '—'}</td>
                                 <td>
                                     <select
                                         value={cost?.pool ?? ''}
@@ -266,15 +275,74 @@ function PointsTable({
                                 </td>
                             </tr>
                         );
-                    })}
-                    {rows.length === 0 && (
-                        <tr>
-                            <td colSpan={7}>还没有普通点数集的元素</td>
-                        </tr>
-                    )}
-                </tbody>
-            </table>
+                                })}
+                                {s.variables.length === 0 && (
+                                    <tr>
+                                        <td colSpan={6}>这个集还没有元素</td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </details>
+                );
+            })}
         </>
+    );
+}
+
+//批量把一个集的所有变量绑到同一个池
+function BatchBar({
+    system,
+    setId,
+    pools,
+    onChange,
+}: {
+    system: GameSystem;
+    setId: string;
+    pools: Pool[];
+    onChange: (next: GameSystem) => void;
+}) {
+    const [pool, setPool] = useState('');
+    const [up, setUp] = useState(1);
+    const [down, setDown] = useState(1);
+
+    return (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, margin: '8px 0' }}>
+            <span>批量：</span>
+            <select value={pool} onChange={e => setPool(e.target.value)}>
+                <option value="">选择池</option>
+                {pools.map(p => (
+                    <option key={p.id} value={p.id}>
+                        {p.setName} / {p.name}
+                    </option>
+                ))}
+            </select>
+            <span>加点</span>
+            <input
+                type="number"
+                min={0}
+                style={{ width: 56 }}
+                value={up}
+                onChange={e => setUp(Number(e.target.value) || 0)}
+            />
+            <span>返还</span>
+            <input
+                type="number"
+                min={0}
+                style={{ width: 56 }}
+                value={down}
+                onChange={e => setDown(Number(e.target.value) || 0)}
+            />
+            <button
+                disabled={!pool}
+                onClick={() => onChange(applyPoolToSet(system, setId, pool, up, down))}
+            >
+                应用到全部
+            </button>
+            <button onClick={() => onChange(applyPoolToSet(system, setId, undefined, up, down))}>
+                清除全部
+            </button>
+        </div>
     );
 }
 
