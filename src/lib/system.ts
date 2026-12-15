@@ -9,9 +9,7 @@ export function createSystem(name = '未命名规则'):GameSystem
         id:'sys_' + Math.random().toString(36).slice(2,8),
         name,
         version:1,
-        variableSets:[],
-        tagSets:[],
-        fields:[],
+        sets:[],
     };
 }
 

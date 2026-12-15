@@ -1,4 +1,4 @@
-﻿import { useEffect,useState } from "react";
+import { useEffect,useState } from "react";
 import { createSystem } from "./lib/system";
 import { loadTemplates,saveTemplates,type TemplateStore } from "./lib/storage";
 import type { GameSystem } from "./types/system";
@@ -91,8 +91,7 @@ export default function App()
 
                     <hr />
                     <p>
-                        当前模板:<b>{active.name}</b>，集{active.variableSets.length}个,
-                        标签集{active.tagSets.length}个,字段{active.fields.length}个
+                        当前模板:<b>{active.name}</b>，集{active.sets.length}个,
                     </p>
             </main>
         </>
