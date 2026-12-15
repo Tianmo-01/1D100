@@ -2,6 +2,7 @@
 
 export interface Character
 {
+    id:string;
     templateId: string;
     name: string;
     //变量 id -> 玩家加减的点数（相对初始值，不含标签效果）

@@ -1,22 +1,29 @@
 //玩家车卡界面
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Character } from "../types/character";
 import type { GameSystem, PointsSet, TagsSet, TextSet } from "../types/system";
 import {
     canLower,
+    canLowerBy,
     canPickTag,
     canRaise,
+    canRaiseBy,
     createCharacter,
+    exportCharacter,
     findVariable,
-    loadCharacter,
+    loadCharacterStore,
     lowerVariable,
+    lowerVariableBy,
+    parseCharacter,
     poolLeft,
     raiseVariable,
-    saveCharacter,
+    raiseVariableBy,
+    saveCharacterStore,
     setText,
     toggleTag,
     valueOf,
+    type CharacterStore,
 } from "../lib/character";
 
 const CARD: React.CSSProperties = {
@@ -28,23 +35,96 @@ const CARD: React.CSSProperties = {
 
 const CAPTION: React.CSSProperties = { color: '#888', fontSize: 12 };
 
+const STEP_BTN: React.CSSProperties = { padding: '2px 6px' };
+
 export default function PlayerSheet({ system }: { system: GameSystem }) {
-    const [character, setCharacter] = useState<Character>(() => loadCharacter(system));
+    const [store, setStore] = useState<CharacterStore>(() => loadCharacterStore(system));
+    const fileRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-        saveCharacter(character);
-    }, [character]);
+        saveCharacterStore(store);
+    }, [store]);
+
+    const character = store.characters.find(c => c.id === store.activeId) ?? store.characters[0];
+
+    function updateCharacter(next: Character) {
+        setStore({
+            ...store,
+            characters: store.characters.map(c => (c.id === next.id ? next : c)),
+        });
+    }
+
+    function addCharacter() {
+        const created = createCharacter(system.id, `角色 ${store.characters.length + 1}`);
+        setStore({ ...store, characters: [...store.characters, created], activeId: created.id });
+    }
+
+    function removeCharacter() {
+        if (!window.confirm(`确定删除「${character.name}」吗？`)) return;
+        const rest = store.characters.filter(c => c.id !== character.id);
+        if (rest.length === 0) {
+            const created = createCharacter(system.id);
+            setStore({ ...store, characters: [created], activeId: created.id });
+            return;
+        }
+        setStore({ ...store, characters: rest, activeId: rest[0].id });
+    }
+
+    function exportCard() {
+        const blob = new Blob([exportCharacter(character)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${character.name || '角色卡'}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function importCard(e: React.ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        file.text().then(text => {
+            const imported = parseCharacter(text, system.id);
+            if (!imported) {
+                window.alert('这个文件不是有效的角色卡');
+                return;
+            }
+            setStore(s => ({ ...s, characters: [...s.characters, imported], activeId: imported.id }));
+        });
+    }
 
     const visible = system.sets.filter(s => !s.hidden);
 
     return (
         <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <select
+                    value={character.id}
+                    onChange={e => setStore({ ...store, activeId: e.target.value })}
+                >
+                    {store.characters.map(c => (
+                        <option key={c.id} value={c.id}>
+                            {c.name}
+                        </option>
+                    ))}
+                </select>
                 <input
                     value={character.name}
-                    onChange={e => setCharacter({ ...character, name: e.target.value })}
+                    placeholder="角色名"
+                    onChange={e => updateCharacter({ ...character, name: e.target.value })}
                 />
-                <button onClick={() => setCharacter(createCharacter(system.id))}>重置角色卡</button>
+                <button onClick={addCharacter}>新建角色</button>
+                <button onClick={removeCharacter}>删除角色</button>
+                <button onClick={exportCard}>导出</button>
+                <button onClick={() => fileRef.current?.click()}>导入</button>
+                <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".json,application/json"
+                    style={{ display: 'none' }}
+                    onChange={importCard}
+                />
             </div>
 
             {visible.length === 0 && <p>这个模板还没有可显示的集，让 GM 先去规则构建里安排一下</p>}
@@ -57,7 +137,7 @@ export default function PlayerSheet({ system }: { system: GameSystem }) {
                             system={system}
                             character={character}
                             set={s}
-                            onChange={setCharacter}
+                            onChange={updateCharacter}
                         />
                     );
                 }
@@ -68,7 +148,7 @@ export default function PlayerSheet({ system }: { system: GameSystem }) {
                             system={system}
                             character={character}
                             set={s}
-                            onChange={setCharacter}
+                            onChange={updateCharacter}
                         />
                     );
                 }
@@ -77,7 +157,7 @@ export default function PlayerSheet({ system }: { system: GameSystem }) {
                         key={s.id}
                         character={character}
                         set={s}
-                        onChange={setCharacter}
+                        onChange={updateCharacter}
                     />
                 );
             })}
@@ -134,6 +214,20 @@ function PointsCard({
                                     ) : (
                                         <>
                                             <button
+                                                style={STEP_BTN}
+                                                disabled={!canLowerBy(system, character, v.id, 10)}
+                                                onClick={() => onChange(lowerVariableBy(system, character, v.id, 10))}
+                                            >
+                                                -10
+                                            </button>
+                                            <button
+                                                style={STEP_BTN}
+                                                disabled={!canLowerBy(system, character, v.id, 5)}
+                                                onClick={() => onChange(lowerVariableBy(system, character, v.id, 5))}
+                                            >
+                                                -5
+                                            </button>
+                                            <button
                                                 disabled={!canLower(system, character, v.id)}
                                                 onClick={() => onChange(lowerVariable(system, character, v.id))}
                                             >
@@ -147,6 +241,20 @@ function PointsCard({
                                                 onClick={() => onChange(raiseVariable(system, character, v.id))}
                                             >
                                                 +
+                                            </button>
+                                            <button
+                                                style={STEP_BTN}
+                                                disabled={!canRaiseBy(system, character, v.id, 5)}
+                                                onClick={() => onChange(raiseVariableBy(system, character, v.id, 5))}
+                                            >
+                                                +5
+                                            </button>
+                                            <button
+                                                style={STEP_BTN}
+                                                disabled={!canRaiseBy(system, character, v.id, 10)}
+                                                onClick={() => onChange(raiseVariableBy(system, character, v.id, 10))}
+                                            >
+                                                +10
                                             </button>
                                         </>
                                     )}

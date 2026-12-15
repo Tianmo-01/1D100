@@ -3,27 +3,85 @@
 import type { GameSystem, PointsSet, Tag, Variable } from "../types/system";
 import type { Character } from "../types/character";
 
-const KEY_PREFIX = 'd1d100.character.';
+const KEY_PREFIX = 'd1d100.characters.';
+const LEGACY_KEY_PREFIX = 'd1d100.character.';
 
-export function createCharacter(templateId: string): Character {
-    return { templateId, name: '未命名角色', values: {}, tags: {}, texts: {} };
+export interface CharacterStore
+{
+    templateId:string;
+    characters:Character[];
+    activeId:string;
 }
 
-export function loadCharacter(system: GameSystem): Character {
+export function newCharacterId(): string {
+    return 'ch_' + Math.random().toString(36).slice(2, 8);
+}
+
+export function createCharacter(templateId: string, name = '未命名角色'): Character {
+    return { id: newCharacterId(), templateId, name, values: {}, tags: {}, texts: {} };
+}
+
+//读这个模板下的所有角色卡，没有就新建一张
+export function loadCharacterStore(system: GameSystem): CharacterStore {
     try {
         const raw = localStorage.getItem(KEY_PREFIX + system.id);
-        if (!raw) return createCharacter(system.id);
-        return { ...createCharacter(system.id), ...(JSON.parse(raw) as Character), templateId: system.id };
+        if (raw) {
+            const saved = JSON.parse(raw) as CharacterStore;
+            const characters = (saved.characters ?? []).map(c => ({
+                ...createCharacter(system.id),
+                ...c,
+                id: c.id ?? newCharacterId(),
+                templateId: system.id,
+            }));
+            if (characters.length > 0) {
+                const activeId = characters.some(c => c.id === saved.activeId)
+                    ? saved.activeId
+                    : characters[0].id;
+                return { templateId: system.id, characters, activeId };
+            }
+        }
+
+        //兼容旧版单卡存档
+        const legacy = localStorage.getItem(LEGACY_KEY_PREFIX + system.id);
+        const first = legacy
+            ? { ...createCharacter(system.id), ...(JSON.parse(legacy) as Character), id: newCharacterId(), templateId: system.id }
+            : createCharacter(system.id);
+        return { templateId: system.id, characters: [first], activeId: first.id };
     } catch {
-        return createCharacter(system.id);
+        const first = createCharacter(system.id);
+        return { templateId: system.id, characters: [first], activeId: first.id };
     }
 }
 
-export function saveCharacter(character: Character): void {
+export function saveCharacterStore(store: CharacterStore): void {
     try {
-        localStorage.setItem(KEY_PREFIX + character.templateId, JSON.stringify(character));
+        localStorage.setItem(KEY_PREFIX + store.templateId, JSON.stringify(store));
     } catch {
         // ignore
+    }
+}
+
+//导出成 JSON 文本
+export function exportCharacter(character: Character): string {
+    return JSON.stringify(character, null, 2);
+}
+
+//从 JSON 文本导入，结构不对返回 null
+export function parseCharacter(text: string, templateId: string): Character | null {
+    try {
+        const raw = JSON.parse(text) as Partial<Character>;
+        if (!raw || typeof raw !== 'object') return null;
+        if (!raw.values && !raw.tags && !raw.texts) return null;
+        return {
+            id: newCharacterId(),
+            templateId,
+            name: typeof raw.name === 'string' ? raw.name : '导入的角色',
+            values: raw.values ?? {},
+            tags: raw.tags ?? {},
+            texts: raw.texts ?? {},
+        };
+    } catch {
+        return null;
     }
 }
 
@@ -147,6 +205,38 @@ export function lowerVariable(system: GameSystem, character: Character, variable
     return {
         ...character,
         values: { ...character.values, [variableId]: (character.values[variableId] ?? 0) - 1 },
+    };
+}
+
+//整步加/减：点多点少都不生效，避免出现半截结果
+export function canRaiseBy(system: GameSystem, character: Character, variableId: string, step: number): boolean {
+    const found = findVariable(system, variableId);
+    if (!found) return false;
+    const v = found.variable;
+    if (valueOf(system, character, variableId) + step > (v.max ?? Infinity)) return false;
+    if (v.cost) return poolLeft(system, character, v.cost.pool) >= v.cost.up * step;
+    return true;
+}
+
+export function canLowerBy(system: GameSystem, character: Character, variableId: string, step: number): boolean {
+    const found = findVariable(system, variableId);
+    if (!found) return false;
+    return valueOf(system, character, variableId) - step >= (found.variable.min ?? -Infinity);
+}
+
+export function raiseVariableBy(system: GameSystem, character: Character, variableId: string, step: number): Character {
+    if (!canRaiseBy(system, character, variableId, step)) return character;
+    return {
+        ...character,
+        values: { ...character.values, [variableId]: (character.values[variableId] ?? 0) + step },
+    };
+}
+
+export function lowerVariableBy(system: GameSystem, character: Character, variableId: string, step: number): Character {
+    if (!canLowerBy(system, character, variableId, step)) return character;
+    return {
+        ...character,
+        values: { ...character.values, [variableId]: (character.values[variableId] ?? 0) - step },
     };
 }
 
