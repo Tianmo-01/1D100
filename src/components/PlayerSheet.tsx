@@ -120,7 +120,7 @@ function PointsCard({
                                     {v.cost && (
                                         <div style={CAPTION}>
                                             加点消耗 {v.cost.up}
-                                            {pool ? ` / 降点返还 ${v.cost.down}（${pool.variable.name}）` : ''}
+                                            {pool ? ` / 降点返还 ${v.cost.down}(${pool.variable.name})` : ''}
                                         </div>
                                     )}
                                 </td>
@@ -137,7 +137,7 @@ function PointsCard({
                                                 disabled={!canLower(system, character, v.id)}
                                                 onClick={() => onChange(lowerVariable(system, character, v.id))}
                                             >
-                                                −
+                                                -
                                             </button>
                                             <b style={{ display: 'inline-block', minWidth: 36, textAlign: 'center' }}>
                                                 {value}
@@ -220,7 +220,7 @@ function TagsCard({
                         .filter(t => selected.includes(t.id) && t.description)
                         .map(t => (
                             <div key={t.id} style={CAPTION}>
-                                {t.name}：{t.description}
+                                {t.name}:{t.description}
                             </div>
                         ))}
                 </div>
@@ -273,7 +273,7 @@ function tagTip(system: GameSystem, tag: { effects?: { variableId: string; delta
         parts.push(`${findVariable(system, ef.variableId)?.variable.name ?? ef.variableId} ${ef.delta > 0 ? '+' : ''}${ef.delta}`);
     }
     for (const c of tag.costs ?? []) {
-        parts.push(`${findVariable(system, c.variable)?.variable.name ?? c.variable} ${c.delta > 0 ? '扣' : '得'}${Math.abs(c.delta)}`);
+        parts.push(`${findVariable(system, c.variable)?.variable.name ?? c.variable} ${c.delta > 0 ? '扣除' : '得到'}${Math.abs(c.delta)}`);
     }
-    return parts.join('，');
+    return parts.join(',');
 }

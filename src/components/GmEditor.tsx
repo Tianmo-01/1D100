@@ -152,7 +152,7 @@ export default function GmEditor({system,onChange}: Props) {
                                 onChange={e => setDraft({ ...draft, name: e.target.value })}
                             />
                         </h2>
-                        <p>类型:{KIND_LABEL[draft.kind]}</p>
+                        <p>类型：{KIND_LABEL[draft.kind]}</p>
 
                         {draft.kind === 'points' && (
                             <>

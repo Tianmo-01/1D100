@@ -1,102 +1,93 @@
-import { useEffect,useState } from "react";
-import { createSystem } from "./lib/system";
-import { loadTemplates,saveTemplates,type TemplateStore } from "./lib/storage";
-import type { GameSystem } from "./types/system";
-import GmEditor from "./components/GmEditor";
-import PlayerSheet from "./components/PlayerSheet";
+import { useState } from 'react';
+import Dice from './components/Dice';
+import LoginForm from './components/LoginForm';
+import RegisterForm from './components/RegisterForm';
+import ResetPasswordForm from './components/ResetPasswordForm';
+import AppHeader, { type AppView } from './components/AppHeader';
+import PersonalCenter from './components/PersonalCenter';
+import SheetApp from './components/SheetApp';
+import type { User } from './api/client';
+import { AuthProvider, useAuth } from './auth/AuthContext';
 
-type Tab = 'sheet' | 'gm';
+type AuthMode = 'login' | 'register' | 'reset';
 
-export default function App()
-{
-    //初始化
-    const[store,setStore] = useState<TemplateStore>(() =>
-    {
-        const saved = loadTemplates();
-        if(saved && saved.templates.length > 0)return saved;
-        const first = createSystem();
-        return {templates:[first],activeId:first.id};
-    });
+function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
+    const [view, setView] = useState<AppView>('dice');
 
-    const [tab,setTab] = useState<Tab>('sheet');
+    return (
+        <div className="app-shell">
+            <AppHeader
+                user={user}
+                view={view}
+                onNavigate={setView}
+                onLogout={onLogout}
+            />
 
-    //保存
-    useEffect(() =>
-    {
-        saveTemplates(store);
-    },[store]);
-
-    const active:GameSystem =
-        store.templates.find(t => t.id === store.activeId) ?? store.templates[0];
-
-    function newTemplate()
-    {
-        const created = createSystem();
-        setStore({templates:[...store.templates,created],activeId:created.id});
-        setTab('gm');
-    }
-
-    function removeactive()
-    {
-        const rest = store.templates.filter(t => t.id !== active.id);
-        if(rest.length === 0)
-        {
-            const created = createSystem();
-            setStore({templates:[created],activeId:created.id});
-            return;
-        }
-        setStore({templates:rest,activeId:rest[0].id});
-    }
-
-    function switchTemplate(id:string)
-    {
-        setStore({...store,activeId:id});
-    }
-
-    function updateActive(next: GameSystem)
-    {
-        setStore({
-            ...store,
-            templates: store.templates.map(t => t.id === next.id ? next : t),
-        });
-    }
-
-    return(
-        <>
-            <header>
-                <strong>1D100</strong>
-
-                <select value = {active.id} onChange ={(e) => switchTemplate(e.target.value)}>
-                    {store.templates.map(t => (
-                        <option key={t.id} value={t.id}>
-                            {t.name}
-                        </option>
-                    ))}
-                </select>
-                <input
-                    value={active.name}
-                    placeholder="模板名称"
-                    onChange={e => updateActive({ ...active, name: e.target.value })}
-                />
-                <button onClick={newTemplate}>新建模板</button>
-                <button onClick={removeactive}>删除模板</button>
-
-                <button onClick={() => setTab('sheet')}>玩家界面</button>
-                <button onClick={() => setTab('gm')}>GM界面</button>
-            </header>
-
-            <main>
-                    {tab === 'gm'?(
-                        <GmEditor system={active} onChange={updateActive}/>
-                    ):(
-                        <PlayerSheet key={active.id} system={active}/>
-                    )}
-
-                    <hr />
-                    <p>
-                        当前模板:<b>{active.name}</b>，集{active.sets.length}个,
-                    </p>
+            <main className="app-main">
+                {view === 'dice' ? (
+                    <Dice />
+                ) : view === 'character' ? (
+                    <SheetApp />
+                ) : (
+                    <PersonalCenter user={user} />
+                )}
             </main>
-        </>
+        </div>
+    );
+}
+
+function AuthGate() {
+    const { user, initializing, logout } = useAuth();
+    const [mode, setMode] = useState<AuthMode>('login');
+    const [notice, setNotice] = useState('');
+
+    function switchMode(next: AuthMode) {
+        setMode(next);
+        setNotice('');
+    }
+
+    function handleLogout() {
+        logout();
+        switchMode('login');
+    }
+
+    if (initializing) {
+        return <p>正在恢复登录状态...</p>;
+    }
+
+    if (user) {
+        return <MainApp user={user} onLogout={handleLogout} />;
+    }
+
+    if (mode === 'register') {
+        return <RegisterForm onSwitch={() => switchMode('login')} />;
+    }
+
+    if (mode === 'reset') {
+        return (
+            <ResetPasswordForm
+                onSwitch={() => switchMode('login')}
+                onSuccess={() => {
+                    setMode('login');
+                    setNotice('密码已重置，请使用新密码登录');
+                }}
+            />
+        );
+    }
+
+    return (
+        <LoginForm
+            onSwitch={() => switchMode('register')}
+            onForgotPassword={() => switchMode('reset')}
+            notice={notice}
+        />
+    );
+}
+
+export default function App() {
+    return (
+        <AuthProvider>
+            <AuthGate />
+        </AuthProvider>
     );
 }
