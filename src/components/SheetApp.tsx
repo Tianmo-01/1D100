@@ -2,6 +2,7 @@
 
 import { useEffect,useState } from "react";
 import { createSystem } from "../lib/system";
+import { COC7 } from "../data/coc7";
 import { loadTemplates,saveTemplates,type TemplateStore } from "../lib/storage";
 import type { GameSystem } from "../types/system";
 import GmEditor from "./GmEditor";
@@ -11,13 +12,16 @@ type Tab = 'sheet' | 'gm';
 
 export default function SheetApp()
 {
-    //初始化
+    //初始化：内置的 coc7 模板始终保留在列表第一位
     const[store,setStore] = useState<TemplateStore>(() =>
     {
         const saved = loadTemplates();
-        if(saved && saved.templates.length > 0)return saved;
-        const first = createSystem();
-        return {templates:[first],activeId:first.id};
+        if(!saved || saved.templates.length === 0)
+        {
+            return {templates:[COC7],activeId:COC7.id};
+        }
+        if(saved.templates.some(t => t.id === COC7.id))return saved;
+        return {templates:[COC7,...saved.templates],activeId:saved.activeId};
     });
 
     const [tab,setTab] = useState<Tab>('sheet');
