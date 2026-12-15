@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { GameSystem, Setkind } from "../types/system";
+import type { GameSet, GameSystem, Setkind, Tag, TextItem, Variable } from "../types/system";
 import { addSet } from "../lib/template";
 
 interface Props {
@@ -14,6 +14,8 @@ const KIND_LABEL: Record<Setkind, string> = {
 };
 
 export default function GmEditor({system,onChange}: Props) {
+    const [draft, setDraft] = useState<GameSet | null>(
+    system.sets[0] ? structuredClone(system.sets[0]) : null,);
     const [selectedId, setSelectId] = useState<string>(system.sets[0]?.id ?? '');
     const [showNew, setShowNew] = useState(false);
     const [newName, setNewName] = useState('');
@@ -21,21 +23,457 @@ export default function GmEditor({system,onChange}: Props) {
     const [newSingle, setNewSingle] = useState(false);
 
     const selected = system.sets.find(s => s.id === selectedId);
+    const dirty = !!draft && !!selected && JSON.stringify(draft) !== JSON.stringify(selected);
+
+    function selectSet(id: string) {
+        if (dirty && !window.confirm('有未保存的修改，确定放弃吗？')) return;
+        const s = system.sets.find(x => x.id === id);
+        setSelectId(id);
+        setDraft(s ? structuredClone(s) : null);
+    }
+
+    function saveDraft() {
+     if (!draft) return;
+        onChange({ ...system, sets: system.sets.map(s => (s.id === draft.id ? draft : s)) });
+    }
+
+    function cancelDraft() {
+        if (!selected) return;
+        setDraft(structuredClone(selected));
+    }
 
     function confirmNew() {
         const next = addSet(system, newKind, newName.trim() || '未命名集', newSingle);
         onChange(next);
         setSelectId(next.sets[next.sets.length - 1].id);
         setShowNew(false);
+        setDraft(structuredClone(next.sets[next.sets.length - 1]));
+    }
+
+    function updateDraftVar(index: number, patch: Partial<Variable>) {
+        if (!draft || draft.kind !== 'points') return;
+        setDraft({
+            ...draft,
+            variables: draft.variables.map((v, i) => (i === index ? { ...v, ...patch } : v)),
+        });
+    }
+
+    function updateDraftTag(index: number, patch: Partial<Tag>) {
+        if (!draft || draft.kind !== 'tags') return;
+        setDraft({
+            ...draft,
+            tags: draft.tags.map((t, i) => (i === index ? { ...t, ...patch } : t)),
+        });
+    }
+
+    function updateDraftItem(index: number, patch: Partial<TextItem>) {
+        if (!draft || draft.kind !== 'text') return;
+        setDraft({
+            ...draft,
+            items: draft.items.map((it, i) => (i === index ? { ...it, ...patch } : it)),
+        });
+    }
+
+    function addExclude(tagIndex: number, target: string) {
+        if (!draft || draft.kind !== 'tags' || !target) return;
+        const tag = draft.tags[tagIndex];
+        if (!tag) return;
+        const excludes = tag.excludes ?? [];
+        if (excludes.includes(target)) return;
+        updateDraftTag(tagIndex, { excludes: [...excludes, target] });
+    }
+
+    function addEffect(tagIndex: number, variableId: string) {
+        if (!draft || draft.kind !== 'tags' || !variableId) return;
+        const tag = draft.tags[tagIndex];
+        if (!tag) return;
+        updateDraftTag(tagIndex, { effects: [...(tag.effects ?? []), { variableId, delta: 1 }] });
+    }
+
+    function setEffectDelta(tagIndex: number, effectIndex: number, delta: number) {
+        if (!draft || draft.kind !== 'tags') return;
+        const tag = draft.tags[tagIndex];
+        if (!tag) return;
+        updateDraftTag(tagIndex, {
+            effects: (tag.effects ?? []).map((e, i) => (i === effectIndex ? { ...e, delta } : e)),
+        });
+    }
+
+    function setCost(tagIndex: number, variable: string) {
+        if (!draft || draft.kind !== 'tags' || !variable) return;
+        updateDraftTag(tagIndex, { cost: { variable, up: 1 } });
     }
 
     return(
         <div style={{ display:'flex', gap:20}}>
             <section style={{ flex: 1 }}>
-                {selected ? (
+                {draft ? (
                     <>
-                        <h2>{selected.name}</h2>
-                        <p>类型:{KIND_LABEL[selected.kind]}</p>
+                        <h2>
+                            <input
+                                value={draft.name}
+                                onChange={e => setDraft({ ...draft, name: e.target.value })}
+                            />
+                        </h2>
+                        <p>类型:{KIND_LABEL[draft.kind]}</p>
+
+                        {draft.kind === 'points' && (
+                            <>
+                                <label style={{ display: 'block', margin: '12px 0' }}>
+                                    <input
+                                        type="checkbox"
+                                        checked={!!draft.isSingle}
+                                        onChange={e => setDraft({ ...draft, isSingle: e.target.checked })}
+                                    />
+                                    是否作为单点数集
+                                </label>
+
+                                <div style={{ marginBottom: 8 }}>
+                                    <button
+                                        onClick={() =>
+                                            setDraft({
+                                                ...draft,
+                                                variables: [
+                                                    ...draft.variables,
+                                                    {
+                                                        id: 'v_' + Math.random().toString(36).slice(2, 8),
+                                                        name: '新元素',
+                                                        description: '',
+                                                        initial: 0,
+                                                        min: 0,
+                                                        max: 99,
+                                                    },
+                                                ],
+                                            })
+                                        }
+                                    >
+                                        添加元素
+                                    </button>
+                                </div>
+
+                                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                    <thead>
+                                        <tr>
+                                            <th>元素名</th>
+                                            <th>描述</th>
+                                            <th>初始值</th>
+                                            <th>下限</th>
+                                            <th>上限</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {draft.variables.map((v, i) => (
+                                            <tr key={v.id}>
+                                                <td>
+                                                    <input
+                                                        value={v.name}
+                                                        onChange={e => updateDraftVar(i, { name: e.target.value })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <input
+                                                        value={v.description ?? ''}
+                                                        onChange={e => updateDraftVar(i, { description: e.target.value })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <input
+                                                        type="number"
+                                                        value={v.initial ?? ''}
+                                                        onChange={e => updateDraftVar(i, { initial: toNum(e.target.value) })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <input
+                                                        type="number"
+                                                        value={v.min ?? ''}
+                                                        onChange={e => updateDraftVar(i, { min: toNum(e.target.value) })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <input
+                                                        type="number"
+                                                        value={v.max ?? ''}
+                                                        onChange={e => updateDraftVar(i, { max: toNum(e.target.value) })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <button
+                                                        onClick={() =>
+                                                            setDraft({
+                                                                ...draft,
+                                                                variables: draft.variables.filter((_, j) => j !== i),
+                                                            })
+                                                        }
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </>
+                        )}
+
+                        {draft.kind === 'tags' && (
+                            <>
+                                <div style={{ margin: '12px 0' }}>
+                                    <button
+                                        onClick={() =>
+                                            setDraft({
+                                                ...draft,
+                                                tags: [
+                                                    ...draft.tags,
+                                                    {
+                                                        id: 't_' + Math.random().toString(36).slice(2, 8),
+                                                        name: '新元素',
+                                                        description: '',
+                                                        excludes: [],
+                                                        effects: [],
+                                                    },
+                                                ],
+                                            })
+                                        }
+                                    >
+                                        添加元素
+                                    </button>
+                                </div>
+
+                                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                    <thead>
+                                        <tr>
+                                            <th>元素名</th>
+                                            <th>描述</th>
+                                            <th>对立</th>
+                                            <th>效果</th>
+                                            <th>消耗</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {draft.tags.map((t, i) => (
+                                            <tr key={t.id}>
+                                                <td>
+                                                    <input
+                                                        value={t.name}
+                                                        onChange={e => updateDraftTag(i, { name: e.target.value })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <input
+                                                        value={t.description ?? ''}
+                                                        onChange={e => updateDraftTag(i, { description: e.target.value })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    {(t.excludes ?? []).map(id => (
+                                                        <span key={id} style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
+                                                            {tagLabel(system, id)}
+                                                            <button
+                                                                onClick={() =>
+                                                                    updateDraftTag(i, {
+                                                                        excludes: (t.excludes ?? []).filter(x => x !== id),
+                                                                    })
+                                                                }
+                                                            >
+                                                                ✕
+                                                            </button>
+                                                        </span>
+                                                    ))}
+                                                    <select
+                                                        value=""
+                                                        onChange={e => {
+                                                            if (e.target.value) addExclude(i, e.target.value);
+                                                        }}
+                                                    >
+                                                        <option value="">+ 对立</option>
+                                                        {system.sets
+                                                            .filter(s => s.kind === 'tags')
+                                                            .flatMap(s => s.tags.filter(x => x.id !== t.id))
+                                                            .map(x => (
+                                                                <option key={x.id} value={x.id}>
+                                                                    {x.name}
+                                                                </option>
+                                                            ))}
+                                                    </select>
+                                                </td>
+                                                <td>
+                                                    {(t.effects ?? []).map((ef, j) => (
+                                                        <span key={j} style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
+                                                            {varLabel(system, ef.variableId)}
+                                                            <input
+                                                                type="number"
+                                                                style={{ width: 56 }}
+                                                                value={ef.delta}
+                                                                onChange={e => setEffectDelta(i, j, Number(e.target.value) || 0)}
+                                                            />
+                                                            <button
+                                                                onClick={() =>
+                                                                    updateDraftTag(i, {
+                                                                        effects: (t.effects ?? []).filter((_, k) => k !== j),
+                                                                    })
+                                                                }
+                                                            >
+                                                                ✕
+                                                            </button>
+                                                        </span>
+                                                    ))}
+                                                    <select
+                                                        value=""
+                                                        onChange={e => {
+                                                            if (e.target.value) addEffect(i, e.target.value);
+                                                        }}
+                                                    >
+                                                        <option value="">+ 效果</option>
+                                                        {system.sets.flatMap(s =>
+                                                            s.kind === 'points' && !s.isSingle
+                                                                ? s.variables.map(v => (
+                                                                      <option key={v.id} value={v.id}>
+                                                                          {v.name}
+                                                                      </option>
+                                                                  ))
+                                                                : [],
+                                                        )}
+                                                    </select>
+                                                </td>
+                                                <td>
+                                                    {t.cost && (
+                                                        <span style={{ marginRight: 6, whiteSpace: 'nowrap' }}>
+                                                            {varLabel(system, t.cost.variable)}
+                                                            <input
+                                                                type="number"
+                                                                style={{ width: 56 }}
+                                                                value={t.cost.up}
+                                                                onChange={e =>
+                                                                    updateDraftTag(i, {
+                                                                        cost: {
+                                                                            variable: t.cost!.variable,
+                                                                            up: Number(e.target.value) || 0,
+                                                                        },
+                                                                    })
+                                                                }
+                                                            />
+                                                            <button onClick={() => updateDraftTag(i, { cost: undefined })}>
+                                                                ✕
+                                                            </button>
+                                                        </span>
+                                                    )}
+                                                    <select
+                                                        value=""
+                                                        onChange={e => {
+                                                            if (e.target.value) setCost(i, e.target.value);
+                                                        }}
+                                                    >
+                                                        <option value="">+ 消耗</option>
+                                                        {system.sets.flatMap(s =>
+                                                            s.kind === 'points' && s.isSingle
+                                                                ? s.variables.map(v => (
+                                                                      <option key={v.id} value={v.id}>
+                                                                          {v.name}
+                                                                      </option>
+                                                                  ))
+                                                                : [],
+                                                        )}
+                                                    </select>
+                                                </td>
+                                                <td>
+                                                    <button
+                                                        onClick={() =>
+                                                            setDraft({
+                                                                ...draft,
+                                                                tags: draft.tags.filter((_, k) => k !== i),
+                                                            })
+                                                        }
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </>
+                        )}
+
+                        {draft.kind === 'text' && (
+                            <>
+                                <div style={{ margin: '12px 0' }}>
+                                    <button
+                                        onClick={() =>
+                                            setDraft({
+                                                ...draft,
+                                                items: [
+                                                    ...draft.items,
+                                                    {
+                                                        id: 'ti_' + Math.random().toString(36).slice(2, 8),
+                                                        name: '新元素',
+                                                        description: '',
+                                                        editable: true,
+                                                    },
+                                                ],
+                                            })
+                                        }
+                                    >
+                                        添加元素
+                                    </button>
+                                </div>
+
+                                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                                    <thead>
+                                        <tr>
+                                            <th>元素名</th>
+                                            <th>描述</th>
+                                            <th>玩家可否修改</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {draft.items.map((it, i) => (
+                                            <tr key={it.id}>
+                                                <td>
+                                                    <input
+                                                        value={it.name}
+                                                        onChange={e => updateDraftItem(i, { name: e.target.value })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <input
+                                                        value={it.description ?? ''}
+                                                        onChange={e => updateDraftItem(i, { description: e.target.value })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={!!it.editable}
+                                                        onChange={e => updateDraftItem(i, { editable: e.target.checked })}
+                                                    />
+                                                </td>
+                                                <td>
+                                                    <button
+                                                        onClick={() =>
+                                                            setDraft({
+                                                                ...draft,
+                                                                items: draft.items.filter((_, k) => k !== i),
+                                                            })
+                                                        }
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </>
+                        )}
+
+                        <div style={{ marginTop: 16, display: 'flex', gap: 8 }}>
+                            <button disabled={!dirty} onClick={cancelDraft}>取消</button>
+                            <button disabled={!dirty} onClick={saveDraft}>保存</button>
+                        </div>
                     </>
                 ):(
                     <p>请选中一个集</p>
@@ -47,6 +485,7 @@ export default function GmEditor({system,onChange}: Props) {
 
                 <button
                     onClick={() => {
+                        if (dirty && !window.confirm('有未保存的修改，确定放弃吗？')) return;
                         setNewName('新建集');
                         setNewKind('points');
                         setNewSingle(false);
@@ -58,7 +497,7 @@ export default function GmEditor({system,onChange}: Props) {
                     {system.sets.map(s => (
                         <li
                             key={s.id}
-                            onClick={() => setSelectId(s.id)}
+                            onClick={() => selectSet(s.id)}
                             style={{
                                 cursor: 'pointer',
                                 padding: '4px 6px',
@@ -120,4 +559,27 @@ export default function GmEditor({system,onChange}: Props) {
             )}
         </div>
     );
+}
+
+function toNum(text: string): number | undefined {
+    if (text.trim() === '') return undefined;
+    return Number(text);
+}
+
+function varLabel(system: GameSystem, id: string): string {
+    for (const s of system.sets) {
+        if (s.kind !== 'points') continue;
+        const v = s.variables.find(x => x.id === id);
+        if (v) return v.name;
+    }
+    return id;
+}
+
+function tagLabel(system: GameSystem, id: string): string {
+    for (const s of system.sets) {
+        if (s.kind !== 'tags') continue;
+        const t = s.tags.find(x => x.id === id);
+        if (t) return t.name;
+    }
+    return id;
 }
