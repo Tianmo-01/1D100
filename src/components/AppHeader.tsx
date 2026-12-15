@@ -1,49 +1,78 @@
-//占位实现：顶部导航，等真正的 AppHeader 到位后同名覆盖
+import type { User } from '../api/client';
 
-import type { User } from "../api/client";
+export type AppView = 'dice' | 'character' | 'profile';
 
-export type AppView = 'dice' | 'personal' | 'character';
-
-const VIEW_LABEL:Record<AppView,string> = {
-    dice:'骰子',
-    character:'车卡',
-    personal:'个人中心',
-};
-
-interface Props
-{
-    user:User;
-    view:AppView;
-    onNavigate:(next:AppView) => void;
-    onLogout:() => void;
+interface AppHeaderProps {
+    user: User;
+    view: AppView;
+    onNavigate: (view: AppView) => void;
+    onLogout: () => void;
 }
 
-export default function AppHeader({user,view,onNavigate,onLogout}:Props)
-{
-    return(
-        <header
-            style={{
-                display:'flex',
-                alignItems:'center',
-                gap:8,
-                padding:'8px 12px',
-                borderBottom:'1px solid #ddd',
-            }}
-        >
-            <strong>1D100</strong>
+export default function AppHeader({
+    user,
+    view,
+    onNavigate,
+    onLogout,
+}: AppHeaderProps) {
+    const isAdmin = user.role === 'admin';
 
-            {(Object.keys(VIEW_LABEL) as AppView[]).map(k => (
+    return (
+        <header className="app-header">
+            <div className="header-inner">
                 <button
-                    key={k}
-                    onClick={() => onNavigate(k)}
-                    style={{ fontWeight:view === k? 'bold' : 'normal' }}
+                    type="button"
+                    className="brand"
+                    onClick={() => onNavigate('dice')}
                 >
-                    {VIEW_LABEL[k]}
+                    <span className="brand-name">1D100</span>
                 </button>
-            ))}
 
-            <span style={{ marginLeft:'auto' }}>{user.username}</span>
-            <button onClick={onLogout}>退出登录</button>
+                <nav className="main-nav" aria-label="主导航">
+                    <button
+                        type="button"
+                        className={view === 'dice' ? 'active' : ''}
+                        aria-current={view === 'dice' ? 'page' : undefined}
+                        onClick={() => onNavigate('dice')}
+                    >
+                        掷骰
+                    </button>
+                    <button
+                        type="button"
+                        className={view === 'character' ? 'active' : ''}
+                        aria-current={view === 'character' ? 'page' : undefined}
+                        onClick={() => onNavigate('character')}
+                    >
+                        车卡
+                    </button>
+                    <button
+                        type="button"
+                        className={view === 'profile' ? 'active' : ''}
+                        aria-current={view === 'profile' ? 'page' : undefined}
+                        onClick={() => onNavigate('profile')}
+                    >
+                        个人中心
+                    </button>
+                </nav>
+
+                <div className="user-menu">
+                    <span
+                        className={`role-badge ${
+                            isAdmin ? 'role-admin' : 'role-user'
+                        }`}
+                    >
+                        {isAdmin ? '管理员' : '普通用户'}
+                    </span>
+                    <span className="header-username">{user.username}</span>
+                    <button
+                        type="button"
+                        className="button button-ghost header-logout"
+                        onClick={onLogout}
+                    >
+                        退出
+                    </button>
+                </div>
+            </div>
         </header>
     );
 }

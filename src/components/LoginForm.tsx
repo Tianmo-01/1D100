@@ -1,21 +1,83 @@
-//占位实现：登录表单，等真正的页面到位后同名覆盖
+import { useState, type FormEvent } from 'react';
+import { useAuth } from '../auth/AuthContext';
+import AuthCard from './AuthCard';
 
-interface Props
-{
-    onSwitch:() => void;
-    onForgotPassword:() => void;
-    notice?:string;
+interface LoginFormProps {
+    onSwitch: () => void;
+    onForgotPassword: () => void;
+    notice?: string;
 }
 
-export default function LoginForm({onSwitch,onForgotPassword,notice}:Props)
-{
-    return(
-        <section>
-            <h2>登录</h2>
-            {notice && <p>{notice}</p>}
-            <p style={{ color:'#888' }}>占位页面，等真正的登录表单到位后替换。</p>
-            <button onClick={onSwitch}>去注册</button>
-            <button onClick={onForgotPassword}>忘记密码</button>
-        </section>
+export default function LoginForm({
+    onSwitch,
+    onForgotPassword,
+    notice,
+}: LoginFormProps) {
+    const { login } = useAuth();
+    const [username, setUsername] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        setError('');
+        setSubmitting(true);
+
+        try {
+            await login(username.trim(), password);
+        } catch (err) {
+            setError(
+                err instanceof Error ? err.message : '登录失败，请稍后重试',
+            );
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    return (
+        <AuthCard
+            title="登录 1D100"
+            subtitle="登录后继续你的跑团旅程"
+            error={error}
+            notice={notice}
+            submitting={submitting}
+            submitText="登录"
+            submittingText="登录中..."
+            switchText="还没有账号？去注册"
+            onSwitch={onSwitch}
+            onSubmit={handleSubmit}
+        >
+            <label>
+                用户名
+                <input
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    autoComplete="username"
+                    maxLength={32}
+                    required
+                    autoFocus
+                />
+            </label>
+
+            <label>
+                密码
+                <input
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    autoComplete="current-password"
+                    required
+                />
+            </label>
+
+            <button
+                type="button"
+                className="link-button"
+                onClick={onForgotPassword}
+            >
+                忘记密码？
+            </button>
+        </AuthCard>
     );
 }
