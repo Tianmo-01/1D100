@@ -254,7 +254,7 @@ export default function Chat({ isGM = true }: ChatProps) {
                                 >
                                     我
                                 </span>
-                                <span className="chat-identity-name">我自己</span>
+                                <span className="chat-identity-name">名称</span>
                                 <span className="chat-tag chat-tag-gm">GM</span>
                             </button>
 
