@@ -567,7 +567,13 @@ export default function GmEditor({system,onChange}: Props) {
                 )}
             </section>
 
-            <aside style={{ width: 240, borderLeft: '1px solid #999', paddingLeft: 14}}>
+            <aside
+                style={{ width: 240, borderLeft: '1px solid #999', paddingLeft: 14}}
+                onContextMenu={e => {
+                    e.preventDefault();
+                    setMenu({ x: e.clientX, y: e.clientY, setId: '' });
+                }}
+            >
                 <h3>集设置</h3>
 
                 <button
@@ -587,6 +593,7 @@ export default function GmEditor({system,onChange}: Props) {
                             onClick={() => selectSet(s.id)}
                             onContextMenu={e => {
                                 e.preventDefault();
+                                e.stopPropagation();
                                 setMenu({ x: e.clientX, y: e.clientY, setId: s.id });
                             }}
                             style={{
@@ -611,9 +618,23 @@ export default function GmEditor({system,onChange}: Props) {
                         padding: 4, minWidth: 80, boxShadow: '0 2px 8px rgba(0,0,0,.15)',
                     }}
                 >
-                    <div onClick={copySet} style={{ padding: '4px 10px', cursor: 'pointer' }}>复制</div>
+                    <div
+                        onClick={() => menu.setId && copySet()}
+                        style={{
+                            padding: '4px 10px',
+                            cursor: menu.setId ? 'pointer' : 'default',
+                            color: menu.setId ? '#000' : '#bbb',
+                        }}
+                    >复制</div>
                     <div onClick={pasteSet} style={{ padding: '4px 10px', cursor: 'pointer' }}>粘贴</div>
-                    <div onClick={deleteSet} style={{ padding: '4px 10px', cursor: 'pointer' }}>删除</div>
+                    <div
+                        onClick={() => menu.setId && deleteSet()}
+                        style={{
+                            padding: '4px 10px',
+                            cursor: menu.setId ? 'pointer' : 'default',
+                            color: menu.setId ? '#000' : '#bbb',
+                        }}
+                    >删除</div>
                 </div>
             )}
                         {showNew && (

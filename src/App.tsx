@@ -72,6 +72,11 @@ export default function App()
                         </option>
                     ))}
                 </select>
+                <input
+                    value={active.name}
+                    placeholder="模板名称"
+                    onChange={e => updateActive({ ...active, name: e.target.value })}
+                />
                 <button onClick={newTemplate}>新建模板</button>
                 <button onClick={removeactive}>删除模板</button>
 
