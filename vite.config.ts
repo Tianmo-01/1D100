@@ -6,7 +6,11 @@ export default defineConfig({
     base: '/1D100/',
     server: {
         proxy: {
-            '/api': 'http://127.0.0.1:8000',
+            '/api': {
+                target: 'https://api.mistlane.top',
+                changeOrigin: true,
+                secure: true,
+            },
         },
     },
 });
