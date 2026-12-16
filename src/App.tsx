@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react';
 import Dice from './components/Dice';
+import Chat from './components/Chat';
 import LoginForm from './components/LoginForm';
 import RegisterForm from './components/RegisterForm';
 import ResetPasswordForm from './components/ResetPasswordForm';
