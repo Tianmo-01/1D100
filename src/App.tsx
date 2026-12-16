@@ -26,12 +26,14 @@ function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
 
             <main className="app-main">
                 {view === 'dice' ? (
-                    <Dice />
-                ) : view === 'character' ? (
-                    <SheetApp />
-                ) : (
-                    <PersonalCenter user={user} />
-                )}
+    <Dice />
+) : view === 'character' ? (
+    <SheetApp />
+) : view === 'chat' ? (
+    <Chat isGM={user.role === 'admin'}></Chat>
+) : (
+    <PersonalCenter user={user} />
+)}
             </main>
         </div>
     );
