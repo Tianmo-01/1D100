@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react';
 import Dice from './components/Dice';
+import Chat from './components/Chat';
 import LoginForm from './components/LoginForm';
 import RegisterForm from './components/RegisterForm';
 import ResetPasswordForm from './components/ResetPasswordForm';
@@ -25,12 +26,14 @@ function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
 
             <main className="app-main">
                 {view === 'dice' ? (
-                    <Dice />
-                ) : view === 'character' ? (
-                    <SheetApp />
-                ) : (
-                    <PersonalCenter user={user} />
-                )}
+    <Dice />
+) : view === 'character' ? (
+    <SheetApp />
+) : view === 'chat' ? (
+    <Chat isGM={user.role === 'admin'}></Chat>
+) : (
+    <PersonalCenter user={user} />
+)}
             </main>
         </div>
     );
