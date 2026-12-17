@@ -17,6 +17,7 @@ export default function Map() {
     // 点「应用尺寸」时，按输入的行列数重新生成空白方格阵（这叫点阵吗）
     function applySize() {
         setGrid(makeGrid(rows, cols));
+        setPlayer(null);
     }
     // 点击某个格子：在 0（白）和 1（黑）之间切换，就是选择的意思，目前没确定美术风格只能这样两面派
     function paint(x: number, y: number) {
