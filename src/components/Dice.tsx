@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react';
-import { rollMant, rollMany } from '../lib/dice';
+import { rollMany } from '../lib/dice';
 
 const Q_Dice = [2, 4, 6, 8, 12, 16, 20, 100];
 type RollRecord = {
