@@ -7,6 +7,7 @@ import ResetPasswordForm from './components/ResetPasswordForm';
 import AppHeader, { type AppView } from './components/AppHeader';
 import PersonalCenter from './components/PersonalCenter';
 import SheetApp from './components/SheetApp';
+import Map from './components/Map';
 import type { User } from './api/client';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 
@@ -26,14 +27,16 @@ function MainApp({ user, onLogout }: { user: User; onLogout: () => void }) {
 
             <main className="app-main">
                 {view === 'dice' ? (
-    <Dice />
-) : view === 'character' ? (
-    <SheetApp />
-) : view === 'chat' ? (
-    <Chat isGM={user.role === 'admin'}></Chat>
-) : (
-    <PersonalCenter user={user} />
-)}
+                    <Dice />
+                ) : view === 'character' ? (
+                    <SheetApp />
+                ) : view === 'chat' ? (
+                    <Chat isGM={user.role === 'admin'}></Chat>
+                ) : view === 'map' ? (
+                    <Map />
+                ) : (
+                    <PersonalCenter user={user} />
+                )}
             </main>
         </div>
     );
