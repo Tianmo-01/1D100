@@ -121,6 +121,14 @@ export default function Map() {
         setActiveLayerId(layer.id);
     }
 
+    function toggleLayerVisible(id: string) {
+        setLayers((prev) =>
+            prev.map((l) =>
+                l.id === id ? { ...l, visible: !l.visible } : l
+            )
+        );
+    }
+
     return (
         <div>
             <h2>地图</h2>
@@ -128,15 +136,21 @@ export default function Map() {
             <div>
                 图层：
                 {layers.map((layer) => (
-                    <button
-                        key={layer.id}
-                        onClick={() => setActiveLayerId(layer.id)}
-                        style={{
-                            fontWeight: layer.id === activeLayerId ? 'bold' : 'normal',
-                        }}
-                    >
-                        {layer.name}
-                    </button>
+                    <span key={layer.id}>
+                        <input
+                            type="checkbox"
+                            checked={layer.visible}
+                            onChange={() => toggleLayerVisible(layer.id)}
+                        />
+                        <button
+                            onClick={() => setActiveLayerId(layer.id)}
+                            style={{
+                                fontWeight: layer.id === activeLayerId ? 'bold' : 'normal',
+                            }}
+                        >
+                            {layer.name}
+                        </button>
+                    </span>
                 ))}
                 <button onClick={addLayer}>添加图层</button>
                 宽（列数）：
