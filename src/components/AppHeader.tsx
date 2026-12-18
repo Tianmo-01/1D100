@@ -1,6 +1,6 @@
 import type { User } from '../api/client';
 
-export type AppView = 'dice' | 'character' | 'chat' | 'profile';
+export type AppView = 'dice' | 'character' | 'chat' | 'map' | 'profile';
 
 interface AppHeaderProps {
     user: User;
@@ -52,6 +52,14 @@ export default function AppHeader({
                         onClick={() => onNavigate('chat')}
                     >
                         对话
+                    </button>
+                    <button
+                        type="button"
+                        className={view === 'map' ? 'active' : ''}
+                        aria-current={view === 'map' ? 'page' : undefined}
+                        onClick={() => onNavigate('map')}
+                    >
+                        地图
                     </button>
                     <button
                         type="button"
