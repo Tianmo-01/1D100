@@ -142,12 +142,10 @@ export default function Map() {
 
     return (
         <div>
-            <h2>地图</h2>
-
-            <div>
-                图层：
+            图层：
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
                 {layers.map((layer) => (
-                    <span key={layer.id}>
+                    <div key={layer.id}>
                         <input
                             type="checkbox"
                             checked={layer.visible}
@@ -162,9 +160,10 @@ export default function Map() {
                             {layer.name}
                         </button>
                         <button onClick={() => deleteLayer(layer.id)}>删除</button>
-                    </span>
+                    </div>
                 ))}
                 <button onClick={addLayer}>添加图层</button>
+            </div>
                 宽（列数）：
                 <input
                     type="number"
