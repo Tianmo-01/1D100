@@ -129,6 +129,17 @@ export default function Map() {
         );
     }
 
+    function deleteLayer(id: string) {
+        if (layers.length <= 1) return;  // 只剩一层的话不删
+
+        const next = layers.filter((l) => l.id !== id);
+        setLayers(next);
+
+        if (id === activeLayerId) {
+            setActiveLayerId(next[0].id);  // 删的是当前层 → 切到剩下第一层
+        }
+    }
+
     return (
         <div>
             <h2>地图</h2>
@@ -150,6 +161,7 @@ export default function Map() {
                         >
                             {layer.name}
                         </button>
+                        <button onClick={() => deleteLayer(layer.id)}>删除</button>
                     </span>
                 ))}
                 <button onClick={addLayer}>添加图层</button>
