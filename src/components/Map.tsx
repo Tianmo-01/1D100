@@ -7,6 +7,7 @@ type Marker = Pos & {
     id: string;
     name: string;
     color: string;
+    layerId: string;
 }
 
 type Layer = {
@@ -69,20 +70,30 @@ export default function Map() {
 
         // 先定规则：一个格子只能放一个角色
         const occupied = markers.some(
-            (m) => m.id !== activeMarkerId && m.x === x && m.y === y
+            (m) =>
+                m.id !== activeMarkerId &&
+                m.layerId === activeLayerId &&
+                m.x === x &&
+                m.y === y
         );
         if (occupied) return;
 
         setMarkers((prev) =>
             prev.map((m) =>
-                m.id === activeMarkerId ? { ...m, x, y } : m
+                m.id === activeMarkerId
+                    ? { ...m, x, y, layerId: activeLayerId }
+                    : m
             )
         );
     }
 
     function addMarker() {
         // 找一个还没被占用的格子，按从上到下、从左到右的顺序
-        const occupied = new Set(markers.map((m) => `${m.x},${m.y}`));
+        const occupied = new Set(
+            markers
+                .filter((m) => m.layerId === activeLayerId)
+                .map((m) => `${m.x},${m.y}`)
+        );
         let pos: Pos | null = null;
 
         for (let y = 0; y < rows && !pos; y++) {
@@ -103,6 +114,7 @@ export default function Map() {
             color: MARKER_COLORS[markers.length % MARKER_COLORS.length],
             x: pos.x,
             y: pos.y,
+            layerId: activeLayerId,
         };
 
         setMarkers([...markers, marker]);
@@ -130,16 +142,30 @@ export default function Map() {
     }
 
     function deleteLayer(id: string) {
-        if (layers.length <= 1) return;  // 只剩一层的话不删
+        if (layers.length <= 1) return;
 
-        const next = layers.filter((l) => l.id !== id);
-        setLayers(next);
+        const nextLayers = layers.filter((layer) => layer.id !== id);
+
+        const deletedMarkerIds = new Set(
+            markers
+                .filter((marker) => marker.layerId === id)
+                .map((marker) => marker.id)
+        );
+
+        setLayers(nextLayers);
+
+        setMarkers((prev) =>
+            prev.filter((marker) => marker.layerId !== id)
+        );
+
+        if (activeMarkerId && deletedMarkerIds.has(activeMarkerId)) {
+            setActiveMarkerId(null);
+        }
 
         if (id === activeLayerId) {
-            setActiveLayerId(next[0].id);  // 删的是当前层 → 切到剩下第一层
+            setActiveLayerId(nextLayers[0].id);
         }
     }
-
     return (
         <div>
             图层：
@@ -184,21 +210,34 @@ export default function Map() {
                 <button onClick={() => setMode('paint')}>画地图</button>
                 <button onClick={() => setMode('marker')}>移动角色</button>
 
-                <select
-                    value={activeMarkerId ?? ''}
-                    onChange={(e) => setActiveMarkerId(e.target.value || null)}
-                >
+            <select
+                value={activeMarkerId ?? ''}
+                onChange={(e) => {
+                    const markerId = e.target.value || null;
+                    setActiveMarkerId(markerId);
+
+                    if (markerId) {
+                        const selectedMarker = markers.find(
+                            (marker) => marker.id === markerId
+                        );
+
+                        if (selectedMarker) {
+                            setActiveLayerId(selectedMarker.layerId);
+                        }
+                    }
+                }}
+            >
                     <option value="">选择角色</option>
                     {markers.map((m) => (
                         <option key={m.id} value={m.id}>
-                            {m.name}
+                            {m.name}（{layers.find((l) => l.id === m.layerId)?.name ?? '未知图层'}）
                         </option>
                     ))}
                 </select>
 
                 <button onClick={addMarker}>添加角色</button>
 
-            </div>
+            
 
             {/* 渲染点阵：外层 map 是「每一行」，内层 map 是「每行的每个格子」 */}
             <div style={{ marginTop: 10 }}>
@@ -208,8 +247,14 @@ export default function Map() {
                             const isPainted = layers.some(
                                 (l) => l.visible && l.grid[y][x] === 1
                             );
-                            const marker = markers.find(
-                                (m) => m.x === x && m.y === y
+                            const marker = [...markers].reverse().find(
+                                (m) =>
+                                    m.x === x &&
+                                    m.y === y &&
+                                    layers.some(
+                                        (layer) =>
+                                            layer.id === m.layerId && layer.visible
+                                    )
                             );
 
                             return (
