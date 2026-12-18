@@ -9,6 +9,13 @@ type Marker = Pos & {
     color: string;
 }
 
+type Layer = {
+    id: string;
+    name: string;
+    grid: number[][];
+    visible: boolean;
+};
+
 const MARKER_COLORS = [
     '#e53935', // 红色是毁灭
     '#1e88e5', // 蓝色是冷漠
@@ -23,7 +30,10 @@ export default function Map() {
     const [rows, setRows] = useState(10);
     const [cols, setCols] = useState(10);
     // 点阵：二维数组，0 = 空格，1 = 已画
-    const [grid, setGrid] = useState<number[][]>(() => makeGrid(10, 10));
+    const [layers, setLayers] = useState<Layer[]>([
+        { id: 'layer-1', name: '图层1', grid: makeGrid(10, 10), visible: true },
+    ]);
+    const [activeLayerId, setActiveLayerId] = useState('layer-1');
     // 所有角色标记：每个标记带自己的 id、名字、颜色、坐标
     const [markers, setMarkers] = useState<Marker[]>([]);
     // 当前选中的角色 id，只在本机使用，不用发给后端
@@ -33,15 +43,20 @@ export default function Map() {
 
     // 点「应用尺寸」时，按输入的行列数重新生成空白方格阵（这叫点阵吗）
     function applySize() {
-        setGrid(makeGrid(rows, cols));
+        setLayers((prev) => prev.map((l) => ({ ...l, grid: makeGrid(rows, cols) })));
         setMarkers([]);
         setActiveMarkerId(null);
     }
     // 点击某个格子：在 0（白）和 1（黑）之间切换，就是选择的意思，目前没确定美术风格只能这样两面派
     function paint(x: number, y: number) {
-        const newGrid = grid.map((row) => [...row]);  // ① 复制整个网格
-        newGrid[y][x] = newGrid[y][x] ? 0 : 1;         // ② 翻转这一格
-        setGrid(newGrid);                              // ③ 存回去
+        setLayers((prev) =>
+            prev.map((l) => {
+                if (l.id !== activeLayerId) return l;             // 不是当前层，原样放回
+                const newGrid = l.grid.map((row) => [...row]);    // ① 复制当前层的点阵
+                newGrid[y][x] = newGrid[y][x] ? 0 : 1;            // ② 翻转这一格
+                return { ...l, grid: newGrid };                   // ③ 把新点阵塞回这一层
+            })
+        );
     }
     // 根据当前模式，决定这次点击是画地图还是移动选中的角色
     function handleCellClick(x: number, y: number) {
@@ -95,11 +110,35 @@ export default function Map() {
         setMode('marker');
     }
 
+    function addLayer() {
+        const layer: Layer = {
+            id: crypto.randomUUID(),
+            name: `图层${layers.length + 1}`,
+            grid: makeGrid(rows, cols),
+            visible: true,
+        };
+        setLayers([...layers, layer]);
+        setActiveLayerId(layer.id);
+    }
+
     return (
         <div>
             <h2>地图</h2>
 
             <div>
+                图层：
+                {layers.map((layer) => (
+                    <button
+                        key={layer.id}
+                        onClick={() => setActiveLayerId(layer.id)}
+                        style={{
+                            fontWeight: layer.id === activeLayerId ? 'bold' : 'normal',
+                        }}
+                    >
+                        {layer.name}
+                    </button>
+                ))}
+                <button onClick={addLayer}>添加图层</button>
                 宽（列数）：
                 <input
                     type="number"
@@ -138,9 +177,12 @@ export default function Map() {
 
             {/* 渲染点阵：外层 map 是「每一行」，内层 map 是「每行的每个格子」 */}
             <div style={{ marginTop: 10 }}>
-                {grid.map((row, y) => (
+                {layers[0].grid.map((row, y) => (
                     <div key={y} style={{ display: 'flex' }}>
-                        {row.map((cell, x) => {
+                        {row.map((_, x) => {
+                            const isPainted = layers.some(
+                                (l) => l.visible && l.grid[y][x] === 1
+                            );
                             const marker = markers.find(
                                 (m) => m.x === x && m.y === y
                             );
@@ -154,7 +196,7 @@ export default function Map() {
                                         height: 20,
                                         background: marker
                                             ? marker.color
-                                            : cell
+                                            : isPainted
                                                 ? 'black'
                                                 : 'white',
                                         border: '1px solid #ccc',
